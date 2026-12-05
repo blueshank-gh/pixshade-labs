@@ -1,0 +1,83 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "pulse",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        80,
+        120
+      ],
+      "params": {
+        "pixel": "pulse_ps30",
+        "vertex": "mesh_vs30",
+        "name": "Main"
+      }
+    },
+    {
+      "id": 2,
+      "type": "shader.material_output",
+      "pos": [
+        520,
+        120
+      ],
+      "params": {}
+    },
+    {
+      "id": 3,
+      "type": "shader.time",
+      "pos": [
+        80,
+        250
+      ],
+      "params": {}
+    },
+    {
+      "id": 4,
+      "type": "shader.register",
+      "pos": [
+        340,
+        250
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "component": "x"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ]
+}

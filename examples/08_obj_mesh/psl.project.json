@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "name": "08 OBJ Mesh",
+  "id": "obj-mesh",
+  "profile": "d3d9-sm3",
+  "target": {
+    "api": "d3d9",
+    "vs": "vs_3_0",
+    "ps": "ps_3_0"
+  },
+  "shaderRoots": [
+    "shaders"
+  ],
+  "includeRoots": [
+    "shaders"
+  ],
+  "assetRoots": [
+    "assets"
+  ],
+  "scriptRoots": [],
+  "exclude": [
+    ".git",
+    "build",
+    "captures",
+    ".psl",
+    "state"
+  ],
+  "recursiveDiscovery": true,
+  "recursiveIncludes": true,
+  "discovery": [
+    {
+      "glob": "**/*_ps30.hlsl",
+      "stage": "ps",
+      "profile": "ps_3_0",
+      "entry": "main",
+      "macros": {}
+    },
+    {
+      "glob": "**/*_vs30.hlsl",
+      "stage": "vs",
+      "profile": "vs_3_0",
+      "entry": "main",
+      "macros": {}
+    }
+  ],
+  "entries": [],
+  "scenarios": [
+    "scenarios"
+  ],
+  "defaultScenario": "default",
+  "sceneGraph": "graphs/scene.json",
+  "shaderGraphs": [
+    "graphs/material.json"
+  ],
+  "captures": "captures",
+  "state": ".psl/state.ini"
+}

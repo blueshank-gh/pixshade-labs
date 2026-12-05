@@ -1,0 +1,199 @@
+name: ci
+
+on:
+  push:
+    branches:
+      - "**"
+    tags-ignore:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      version:
+        description: "PSL version built by this workflow"
+        value: ${{ jobs.build.outputs.version }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Check formatting
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes -r requirements-clang-format.txt
+          $scripts = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+          $env:PATH = "$scripts;$env:PATH"
+          $failed = $false
+          Get-ChildItem -LiteralPath "src" -Recurse -File |
+            Where-Object { $_.Extension -in ".cpp", ".h", ".hpp" } |
+            ForEach-Object {
+              & clang-format --dry-run --Werror --style=file $_.FullName
+              if ($LASTEXITCODE -ne 0) {
+                $failed = $true
+              }
+            }
+          if ($failed) {
+            throw "clang-format reported differences"
+          }
+
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath "build/version.txt" -Raw).Trim()
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Verify examples
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "build/bin/Release/psl.exe"
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw "psl.exe was not found at $exe"
+          }
+
+          $examples = Get-ChildItem -LiteralPath "examples" -Directory |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "psl.project.json") }
+
+          if (-not $examples) {
+            throw "no examples with psl.project.json were found"
+          }
+
+          $failed = @()
+          foreach ($project in $examples) {
+            Write-Host "verify $($project.Name)"
+            $log = Join-Path $env:RUNNER_TEMP "$($project.Name)-verify.log"
+            $err = Join-Path $env:RUNNER_TEMP "$($project.Name)-verify.err.log"
+            $process = Start-Process -FilePath $exe -ArgumentList @("`"$($project.FullName)`"", "--verify") -NoNewWindow -Wait -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
+            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log }
+            if (Test-Path -LiteralPath $err) { Get-Content -LiteralPath $err }
+            if ($process.ExitCode -ne 0) {
+              Write-Host "verify failed for $($project.Name) with exit code $($process.ExitCode)"
+              $failed += $project.Name
+            }
+          }
+
+          if ($failed.Count -gt 0) {
+            throw "verify failed: $($failed -join ', ')"
+          }
+
+      - name: Reload test
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "build/bin/Release/psl.exe"
+          $project = Join-Path $PWD "examples/01_hello_sphere"
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw "psl.exe was not found at $exe"
+          }
+          if (-not (Test-Path -LiteralPath $project)) {
+            throw "the reload test project was not found at $project"
+          }
+
+          $log = Join-Path $env:RUNNER_TEMP "reload-test.log"
+          $err = Join-Path $env:RUNNER_TEMP "reload-test.err.log"
+          $process = Start-Process -FilePath $exe -ArgumentList @("`"$project`"", "--reload-test") -NoNewWindow -Wait -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
+          if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log }
+          if (Test-Path -LiteralPath $err) { Get-Content -LiteralPath $err }
+          if ($process.ExitCode -ne 0) {
+            throw "reload test failed with exit code $($process.ExitCode)"
+          }
+
+      - name: Package
+        run: cpack --config build/CPackConfig.cmake -C Release -G ZIP
+
+      - name: Normalize package timestamps
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath "build/version.txt" -Raw).Trim()
+          $zip = (Resolve-Path "build/psl-$version-win64.zip").Path
+          $temp = "$zip.tmp"
+          if (Test-Path -LiteralPath $temp) {
+            Remove-Item -LiteralPath $temp -Force
+          }
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $fixed = [DateTimeOffset]::new(1980, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+          $source = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          $dest = [System.IO.Compression.ZipFile]::Open($temp, [System.IO.Compression.ZipArchiveMode]::Create)
+          try {
+            foreach ($entry in $source.Entries) {
+              $new = $dest.CreateEntry($entry.FullName, [System.IO.Compression.CompressionLevel]::Optimal)
+              $new.LastWriteTime = $fixed
+              if ($entry.Length -gt 0) {
+                $input = $entry.Open()
+                $output = $new.Open()
+                $input.CopyTo($output)
+                $output.Dispose()
+                $input.Dispose()
+              }
+            }
+          }
+          finally {
+            $dest.Dispose()
+            $source.Dispose()
+          }
+          Move-Item -LiteralPath $temp -Destination $zip -Force
+
+      - name: Check package
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath "build/version.txt" -Raw).Trim()
+          $root = "psl-$version-win64"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = (Resolve-Path "build/$root.zip").Path
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $required = @(
+              "$root/psl.exe",
+              "$root/README.md",
+              "$root/LICENSE",
+              "$root/NOTICE",
+              "$root/THIRD_PARTY_NOTICES.md",
+              "$root/licenses/imgui/LICENSE.txt",
+              "$root/licenses/imgui/LICENSE-ProggyClean.txt",
+              "$root/licenses/imgui-node-editor/LICENSE",
+              "$root/licenses/lua/LICENSE",
+              "$root/licenses/ImGuiColorTextEdit/LICENSE",
+              "$root/licenses/nlohmann/LICENSE.MIT",
+              "$root/examples/01_hello_sphere/psl.project.json",
+              "$root/examples/08_obj_mesh/assets/shape.obj"
+            )
+            foreach ($item in $required) {
+              if (-not ($archive.Entries | Where-Object { $_.FullName -eq $item })) {
+                throw "package is missing $item"
+              }
+            }
+          }
+          finally {
+            $archive.Dispose()
+          }
+
+      - name: Upload package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: psl-${{ steps.version.outputs.value }}-win64
+          path: build/psl-${{ steps.version.outputs.value }}-win64.zip
+          if-no-files-found: error
+          retention-days: 14

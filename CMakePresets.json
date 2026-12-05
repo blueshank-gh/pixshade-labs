@@ -1,0 +1,61 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "vs2022-x64",
+      "displayName": "Visual Studio 17 2022 x64",
+      "description": "Configure PSL with the Visual Studio 17 2022 x64 generator.",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "vs2022-x64-release",
+      "displayName": "Release",
+      "description": "Build PSL in Release.",
+      "configurePreset": "vs2022-x64",
+      "configuration": "Release"
+    }
+  ],
+  "packagePresets": [
+    {
+      "name": "vs2022-x64-release-package",
+      "displayName": "Release ZIP",
+      "description": "Package PSL as a versioned ZIP.",
+      "configurePreset": "vs2022-x64",
+      "configurations": [
+        "Release"
+      ],
+      "generators": [
+        "ZIP"
+      ]
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "release",
+      "displayName": "Configure, build, and package Release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "vs2022-x64"
+        },
+        {
+          "type": "build",
+          "name": "vs2022-x64-release"
+        },
+        {
+          "type": "package",
+          "name": "vs2022-x64-release-package"
+        }
+      ]
+    }
+  ]
+}

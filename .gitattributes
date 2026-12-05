@@ -1,0 +1,18 @@
+* text=auto eol=lf
+*.exe binary
+*.dll binary
+*.lib binary
+*.pdb binary
+*.zip binary
+*.dds binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.bmp binary
+*.tga binary
+*.tif binary
+*.tiff binary
+*.webp binary
+*.ico binary
+*.ps1 text eol=crlf

@@ -1,0 +1,31 @@
+{
+  "id": "tint",
+  "label": "Tint",
+  "pixel": "tint_ps30",
+  "vertex": "mesh_vs30",
+  "surface": "object",
+  "camera": {
+    "target": [ 0, 0, 0 ],
+    "yaw": -90,
+    "pitch": 22,
+    "distance": 300,
+    "fov": 55,
+    "near": 0.1,
+    "far": 5000
+  },
+  "render": {
+    "blend": "opaque",
+    "cull": "back",
+    "depth_test": true,
+    "depth_write": true,
+    "wireframe": false,
+    "clear_color": [ 0.035, 0.04, 0.05 ]
+  },
+  "surface_params": {
+    "auto_model_translation": false
+  },
+  "pixel_registers": {},
+  "vertex_registers": {},
+  "samplers": {},
+  "animations": []
+}

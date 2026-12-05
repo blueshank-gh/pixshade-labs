@@ -1,0 +1,169 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "time_lua",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        100,
+        216
+      ],
+      "params": {
+        "name": "Main",
+        "pixel": "time_lua_ps30",
+        "vertex": "time_lua_vs30"
+      }
+    },
+    {
+      "id": 2,
+      "type": "shader.material_output",
+      "pos": [
+        740,
+        312
+      ],
+      "params": {}
+    },
+    {
+      "id": 3,
+      "type": "shader.time",
+      "pos": [
+        104,
+        112
+      ],
+      "params": {}
+    },
+    {
+      "id": 4,
+      "type": "shader.register",
+      "pos": [
+        360,
+        196
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "component": "x"
+      }
+    },
+    {
+      "id": 5,
+      "type": "shader.lua",
+      "pos": [
+        92,
+        310
+      ],
+      "params": {
+        "script": "scripts/spin.lua"
+      }
+    },
+    {
+      "id": 6,
+      "type": "shader.register",
+      "pos": [
+        552,
+        312
+      ],
+      "params": {
+        "index": 1,
+        "stage": "ps",
+        "component": "all"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 5,
+        "port": 0
+      },
+      "to": {
+        "node": 6,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 6,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 6,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 1000,
+      "kind": "group",
+      "pos": [
+        64,
+        78
+      ],
+      "size": [
+        832,
+        402
+      ],
+      "color": [
+        0.25,
+        0.44999998807907104,
+        0.75,
+        1
+      ],
+      "text": "Time and Lua inputs",
+      "z": -1
+    },
+    {
+      "id": 1001,
+      "kind": "comment",
+      "pos": [
+        64,
+        512
+      ],
+      "size": [
+        320,
+        150
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "Time writes seconds to c0.x. The Lua node runs scripts/spin.lua and writes its vec4 result to c1.",
+      "z": 0
+    }
+  ]
+}

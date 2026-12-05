@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "kind": "scene",
+  "name": "hello-scene",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "scene.sphere",
+      "pos": [ 80, 120 ],
+      "params": { "radius": 100.0, "segments": 48, "rings": 24 }
+    },
+    {
+      "id": 2,
+      "type": "scene.output",
+      "pos": [ 460, 120 ],
+      "params": { "material": "hello_sphere", "surface": "object" }
+    }
+  ],
+  "links": [
+    { "from": { "node": 1, "port": 0 }, "to": { "node": 2, "port": 0 } }
+  ]
+}

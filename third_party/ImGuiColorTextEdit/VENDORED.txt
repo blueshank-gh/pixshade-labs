@@ -1,0 +1,4 @@
+ImGuiColorTextEdit
+https://github.com/BalazsJako/ImGuiColorTextEdit
+commit ca2f9f1462e3b60e56351bc466acda448c5ea50d
+MIT

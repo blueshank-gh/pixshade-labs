@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "kind": "scene",
+  "name": "obj-scene",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "scene.mesh",
+      "pos": [ 80, 120 ],
+      "params": { "path": "assets/shape.obj", "scale": 1.0 }
+    },
+    {
+      "id": 2,
+      "type": "scene.output",
+      "pos": [ 420, 120 ],
+      "params": { "material": "obj", "surface": "object" }
+    }
+  ],
+  "links": [
+    { "from": { "node": 1, "port": 0 }, "to": { "node": 2, "port": 0 } }
+  ]
+}

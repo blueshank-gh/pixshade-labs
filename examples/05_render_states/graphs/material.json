@@ -1,0 +1,115 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "glow",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        -115,
+        104
+      ],
+      "params": {
+        "name": "Main",
+        "pixel": "glow_ps30",
+        "vertex": "glow_vs30"
+      }
+    },
+    {
+      "id": 2,
+      "type": "shader.material_output",
+      "pos": [
+        456,
+        88
+      ],
+      "params": {}
+    },
+    {
+      "id": 3,
+      "type": "shader.render_state",
+      "pos": [
+        76,
+        104
+      ],
+      "params": {
+        "blend": "additive",
+        "cull": "none",
+        "depth_test": false,
+        "depth_write": false,
+        "wireframe": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "shader.color",
+      "pos": [
+        76,
+        40
+      ],
+      "params": {
+        "color": [
+          0.35,
+          0.75,
+          1,
+          0.8
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "shader.register",
+      "pos": [
+        268,
+        84
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "component": "all"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 5,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ]
+}

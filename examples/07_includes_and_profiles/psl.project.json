@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "name": "07 Includes and Profiles",
+  "id": "includes-and-profiles",
+  "profile": "d3d9-sm3",
+  "target": {
+    "api": "d3d9",
+    "vs": "vs_3_0",
+    "ps": "ps_3_0"
+  },
+  "shaderRoots": [
+    "shaders"
+  ],
+  "includeRoots": [
+    "shaders"
+  ],
+  "recursiveDiscovery": true,
+  "recursiveIncludes": true,
+  "exclude": [
+    ".git",
+    "build",
+    "captures",
+    ".psl",
+    "state"
+  ],
+  "discovery": [
+    {
+      "glob": "**/*_ps30.hlsl",
+      "stage": "ps",
+      "profile": "ps_3_0",
+      "entry": "ps_main",
+      "macros": {
+        "PSL_TINT": "float3(0.9, 0.6, 0.3)"
+      }
+    },
+    {
+      "glob": "**/*_vs30.hlsl",
+      "stage": "vs",
+      "profile": "vs_3_0",
+      "entry": "vs_main",
+      "macros": {
+        "PSL_TINT": "float3(0.9, 0.6, 0.3)"
+      }
+    }
+  ],
+  "scenarios": [
+    "scenarios"
+  ],
+  "defaultScenario": "tint",
+  "sceneGraph": "graphs/scene.json",
+  "shaderGraphs": [
+    "graphs/tint.json",
+    "graphs/pulse.json"
+  ],
+  "captures": "captures",
+  "state": ".psl/state.ini",
+  "assetRoots": [],
+  "scriptRoots": [],
+  "entries": []
+}

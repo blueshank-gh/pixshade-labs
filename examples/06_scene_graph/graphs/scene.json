@@ -1,0 +1,105 @@
+{
+  "schema": 3,
+  "kind": "scene",
+  "name": "array-scene",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "scene.sphere",
+      "pos": [
+        12,
+        120
+      ],
+      "params": {
+        "radius": 55,
+        "segments": 40,
+        "rings": 20
+      }
+    },
+    {
+      "id": 2,
+      "type": "scene.transform",
+      "pos": [
+        200,
+        120
+      ],
+      "params": {
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "scene.array",
+      "pos": [
+        376,
+        120
+      ],
+      "params": {
+        "count": 3,
+        "offset": [
+          160,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "scene.output",
+      "pos": [
+        552,
+        120
+      ],
+      "params": {
+        "material": "array",
+        "surface": "object"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 2,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 0
+      }
+    }
+  ]
+}

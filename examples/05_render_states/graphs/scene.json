@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "kind": "scene",
+  "name": "glow-scene",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "scene.plane",
+      "pos": [ 80, 120 ],
+      "params": { "size": 220.0, "subdivisions": 32 }
+    },
+    {
+      "id": 2,
+      "type": "scene.output",
+      "pos": [ 460, 120 ],
+      "params": { "material": "glow", "surface": "object" }
+    }
+  ],
+  "links": [
+    { "from": { "node": 1, "port": 0 }, "to": { "node": 2, "port": 0 } }
+  ]
+}

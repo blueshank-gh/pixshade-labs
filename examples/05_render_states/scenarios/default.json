@@ -1,0 +1,33 @@
+{
+  "id": "default",
+  "label": "Additive Glow",
+  "pixel": "glow_ps30",
+  "vertex": "glow_vs30",
+  "surface": "object",
+  "camera": {
+    "target": [ 0, 0, 0 ],
+    "yaw": -90,
+    "pitch": 55,
+    "distance": 320,
+    "fov": 55,
+    "near": 0.1,
+    "far": 5000
+  },
+  "render": {
+    "blend": "additive",
+    "cull": "none",
+    "depth_test": false,
+    "depth_write": false,
+    "wireframe": false,
+    "clear_color": [ 0.01, 0.015, 0.025 ]
+  },
+  "surface_params": {
+    "auto_model_translation": false
+  },
+  "pixel_registers": {
+    "0": [ 0.35, 0.75, 1.0, 0.8 ]
+  },
+  "vertex_registers": {},
+  "samplers": {},
+  "animations": []
+}

@@ -1,0 +1,127 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "obj",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        80,
+        120
+      ],
+      "params": {
+        "name": "Main",
+        "pixel": "obj_ps30",
+        "vertex": "obj_vs30"
+      }
+    },
+    {
+      "id": 2,
+      "type": "shader.material_output",
+      "pos": [
+        744,
+        -56
+      ],
+      "params": {}
+    },
+    {
+      "id": 3,
+      "type": "shader.lua",
+      "pos": [
+        83,
+        -56
+      ],
+      "params": {
+        "script": "lua/script.lua"
+      }
+    },
+    {
+      "id": 4,
+      "type": "shader.register",
+      "pos": [
+        396,
+        -56
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "component": "all"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 5,
+      "kind": "comment",
+      "pos": [
+        80,
+        -128
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "This script just does RGB color",
+      "z": 0
+    },
+    {
+      "id": 6,
+      "kind": "comment",
+      "pos": [
+        400,
+        -128
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "Shader processes the color via the register C0 or cColor",
+      "z": 0
+    }
+  ]
+}

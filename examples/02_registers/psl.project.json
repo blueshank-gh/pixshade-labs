@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "name": "02 Registers",
+  "id": "registers",
+  "profile": "d3d9-sm3",
+  "target": {
+    "api": "d3d9",
+    "vs": "vs_3_0",
+    "ps": "ps_3_0"
+  },
+  "shaderRoots": [
+    "shaders"
+  ],
+  "includeRoots": [
+    "shaders"
+  ],
+  "recursiveDiscovery": true,
+  "recursiveIncludes": true,
+  "exclude": [
+    ".git",
+    "build",
+    "captures",
+    ".psl",
+    "state"
+  ],
+  "discovery": [
+    {
+      "glob": "**/*_ps30.hlsl",
+      "stage": "ps",
+      "profile": "ps_3_0",
+      "entry": "main",
+      "macros": {}
+    },
+    {
+      "glob": "**/*_vs30.hlsl",
+      "stage": "vs",
+      "profile": "vs_3_0",
+      "entry": "main",
+      "macros": {}
+    }
+  ],
+  "scenarios": [
+    "scenarios"
+  ],
+  "defaultScenario": "default",
+  "sceneGraph": "graphs/scene.json",
+  "shaderGraphs": [
+    "graphs/material.json"
+  ],
+  "captures": "captures",
+  "state": ".psl/state.ini",
+  "assetRoots": [],
+  "scriptRoots": [],
+  "entries": []
+}

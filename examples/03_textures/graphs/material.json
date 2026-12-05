@@ -1,0 +1,127 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "textures",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        76,
+        120
+      ],
+      "params": {
+        "name": "Main",
+        "pixel": "textures_ps30",
+        "vertex": "textures_vs30"
+      }
+    },
+    {
+      "id": 2,
+      "type": "shader.material_output",
+      "pos": [
+        648,
+        120
+      ],
+      "params": {}
+    },
+    {
+      "id": 3,
+      "type": "shader.sampler",
+      "pos": [
+        300,
+        120
+      ],
+      "params": {
+        "index": 0,
+        "texture": "checker"
+      }
+    },
+    {
+      "id": 4,
+      "type": "shader.sampler",
+      "pos": [
+        476,
+        120
+      ],
+      "params": {
+        "index": 1,
+        "texture": "uv"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 1000,
+      "kind": "group",
+      "pos": [
+        44,
+        78
+      ],
+      "size": [
+        756,
+        130
+      ],
+      "color": [
+        0.25,
+        0.44999998807907104,
+        0.75,
+        1
+      ],
+      "text": "Texture bindings",
+      "z": -1
+    },
+    {
+      "id": 1001,
+      "kind": "comment",
+      "pos": [
+        48,
+        240
+      ],
+      "size": [
+        320,
+        150
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "Sampler nodes bind built-in textures to s0 and s1. The scenario samplers map provides the same defaults.",
+      "z": 0
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "multipass",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        216,
+        76
+      ],
+      "params": {
+        "name": "Base",
+        "pixel": "base_ps30",
+        "vertex": "base_vs30"
+      }
+    },
+    {
+      "id": 3,
+      "type": "shader.program",
+      "pos": [
+        410,
+        168
+      ],
+      "params": {
+        "name": "Glow",
+        "pixel": "glow_ps30",
+        "vertex": "glow_vs30"
+      }
+    },
+    {
+      "id": 4,
+      "type": "shader.pass",
+      "pos": [
+        690,
+        168
+      ],
+      "params": {}
+    },
+    {
+      "id": 5,
+      "type": "shader.render_state",
+      "pos": [
+        1080,
+        152
+      ],
+      "params": {
+        "blend": "additive",
+        "cull": "back",
+        "depth_test": true,
+        "depth_write": false,
+        "wireframe": false
+      }
+    },
+    {
+      "id": 7,
+      "type": "shader.material_output",
+      "pos": [
+        1256,
+        152
+      ],
+      "params": {}
+    },
+    {
+      "id": 8,
+      "type": "shader.color",
+      "pos": [
+        684,
+        104
+      ],
+      "params": {
+        "color": [
+          0.1,
+          0.34,
+          0.72,
+          1
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "shader.register",
+      "pos": [
+        902,
+        152
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "component": "all"
+      }
+    },
+    {
+      "id": 10,
+      "type": "shader.register",
+      "pos": [
+        424,
+        56
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "component": "all"
+      }
+    },
+    {
+      "id": 11,
+      "type": "shader.color",
+      "pos": [
+        220,
+        8
+      ],
+      "params": {
+        "color": [
+          0.31966033577919006,
+          0.5434803366661072,
+          0.7215189933776855,
+          1
+        ]
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 9,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 8,
+        "port": 0
+      },
+      "to": {
+        "node": 9,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 9,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 5,
+        "port": 0
+      },
+      "to": {
+        "node": 7,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 10,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 11,
+        "port": 0
+      },
+      "to": {
+        "node": 10,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 10,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 1
+      }
+    }
+  ]
+}

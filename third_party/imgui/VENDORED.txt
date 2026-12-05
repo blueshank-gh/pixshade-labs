@@ -1,0 +1,4 @@
+Upstream: https://github.com/ocornut/imgui
+Version: v1.91.8-docking
+Commit: 11b3a7c8ca23201294464c7f368614a9106af2a1 (2025-01-31)
+Local patches are described in THIRD_PARTY_NOTICES.md.

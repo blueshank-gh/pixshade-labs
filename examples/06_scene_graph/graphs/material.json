@@ -1,0 +1,41 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "array",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        80,
+        120
+      ],
+      "params": {
+        "pixel": "array_ps30",
+        "vertex": "array_vs30",
+        "name": "Main"
+      }
+    },
+    {
+      "id": 2,
+      "type": "shader.material_output",
+      "pos": [
+        460,
+        120
+      ],
+      "params": {}
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ]
+}
