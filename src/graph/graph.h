@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,7 @@ namespace psl
         Mesh,
         String,
         Pass,
+        Lighting,
     };
 
     const char* port_type_name(PortType type);
@@ -61,6 +63,7 @@ namespace psl
         std::array<std::uint8_t, 224> pixel_written{};
         std::array<std::uint8_t, 256> vertex_written{};
         std::map<int, std::string> samplers;
+        std::map<int, std::string> vertex_samplers;
         RenderState state;
         bool valid = false;
     };
@@ -68,6 +71,16 @@ namespace psl
     struct MaterialPassList
     {
         std::vector<MaterialPass> passes;
+    };
+
+    struct SceneLighting
+    {
+        bool has_sun = false;
+        Vec3 sun_direction{ 0.38f, 0.42f, 0.82f };
+        Vec3 sun_color{ 1.0f, 0.94f, 0.84f };
+        float sun_intensity = 1.0f;
+        bool has_ambient = false;
+        Vec3 ambient_color{ 0.30f, 0.38f, 0.52f };
     };
 
     struct Value
@@ -83,6 +96,7 @@ namespace psl
         std::string text;
         std::shared_ptr<Mesh> mesh;
         std::shared_ptr<MaterialPassList> pass;
+        std::shared_ptr<SceneLighting> lighting;
 
         static Value make_float(float value);
         static Value make_int(int value);
@@ -94,6 +108,7 @@ namespace psl
         static Value make_string(const std::string& value);
         static Value make_mesh(std::shared_ptr<Mesh> value);
         static Value make_pass(std::shared_ptr<MaterialPassList> value);
+        static Value make_lighting(std::shared_ptr<SceneLighting> value);
         static Value default_for(PortType type);
     };
 
@@ -246,6 +261,10 @@ namespace psl
         SurfaceType surface = SurfaceType::Terrain;
         SurfaceParams params;
         std::string material;
+        std::optional<SceneLighting> lighting;
+        Vec3 map_center;
+        float map_radius = 0.0f;
+        bool map_scene = false;
         bool valid = false;
     };
 

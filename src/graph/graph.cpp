@@ -239,6 +239,8 @@ namespace psl
                 return "string";
             case PortType::Pass:
                 return "pass";
+            case PortType::Lighting:
+                return "lighting";
         }
         return "float";
     }
@@ -345,6 +347,14 @@ namespace psl
         Value result;
         result.type = PortType::Pass;
         result.pass = std::move(value);
+        return result;
+    }
+
+    Value Value::make_lighting(std::shared_ptr<SceneLighting> value)
+    {
+        Value result;
+        result.type = PortType::Lighting;
+        result.lighting = std::move(value);
         return result;
     }
 
@@ -717,16 +727,6 @@ namespace psl
                 required_input = 0;
                 required_name = "Pass";
             }
-            else if (node.type == "shader.register")
-            {
-                required_input = 1;
-                required_name = "Pass";
-            }
-            else if (node.type == "shader.sampler" || node.type == "shader.render_state")
-            {
-                required_input = 0;
-                required_name = "Pass";
-            }
             if (required_input >= 0 && inputs.find(std::make_pair(node.id, required_input)) == inputs.end())
             {
                 error = "node " + std::to_string(node.id) + " (" + node.type + ") needs a " + required_name + " input";
@@ -848,6 +848,7 @@ namespace psl
         candidate.name = document.get_string("name");
 
         std::map<NodeId, const NodeDef*> definitions;
+        std::set<NodeId> removed_nodes;
 
         const Json* node_list = document.find("nodes");
         if (node_list != nullptr && !node_list->is_null())
@@ -888,6 +889,11 @@ namespace psl
                 {
                     error = context + " is missing its type";
                     return false;
+                }
+                if (candidate.kind == GraphKind::Scene && (type == "scene.model" || type == "scene.camera" || type == "scene.scenario"))
+                {
+                    removed_nodes.insert(id);
+                    continue;
                 }
                 const NodeDef* definition = registry.find(type);
                 if (definition == nullptr)
@@ -1124,6 +1130,10 @@ namespace psl
                     error = context + " has an invalid to endpoint";
                     return false;
                 }
+                if (removed_nodes.find(from_node) != removed_nodes.end() || removed_nodes.find(to_node) != removed_nodes.end())
+                {
+                    continue;
+                }
 
                 auto from_it = definitions.find(from_node);
                 if (from_it == definitions.end())
@@ -1140,6 +1150,17 @@ namespace psl
 
                 const NodeDef* source_definition = from_it->second;
                 const NodeDef* target_definition = to_it->second;
+                if (candidate.kind == GraphKind::Scene && target_definition->type == "scene.output")
+                {
+                    if (source_definition->type == "scene.sun")
+                    {
+                        to_port = 1;
+                    }
+                    else if (source_definition->type == "scene.ambient")
+                    {
+                        to_port = 2;
+                    }
+                }
                 if (static_cast<std::size_t>(from_port) >= source_definition->outputs.size())
                 {
                     error = context + " has out of range output port " + std::to_string(from_port) + " on node " + std::to_string(from_node);

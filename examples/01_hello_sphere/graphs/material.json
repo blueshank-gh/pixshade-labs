@@ -11,9 +11,9 @@
         120
       ],
       "params": {
+        "name": "Main",
         "pixel": "hello_sphere_ps30",
-        "vertex": "hello_sphere_vs30",
-        "name": "Main"
+        "vertex": "hello_sphere_vs30"
       }
     },
     {
@@ -36,6 +36,28 @@
         "node": 2,
         "port": 0
       }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 3,
+      "kind": "comment",
+      "pos": [
+        80,
+        32
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "This is just a simple shader program here.\nHave a look at it in the explorer.",
+      "z": 0
     }
   ]
 }

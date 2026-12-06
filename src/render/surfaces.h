@@ -67,11 +67,17 @@ namespace psl
     {
         std::vector<MeshVertex> vertices;
         std::vector<uint32_t> indices;
+        Vec3 map_center;
+        float map_radius = 0.0f;
+        bool map_mesh = false;
 
         void clear()
         {
             vertices.clear();
             indices.clear();
+            map_center = {};
+            map_radius = 0.0f;
+            map_mesh = false;
         }
     };
 

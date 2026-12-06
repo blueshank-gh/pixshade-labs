@@ -364,17 +364,17 @@ namespace psl
         const float row_top = ImGui::GetCursorPosY();
         const float start_x = ImGui::GetCursorPosX();
         const float gap = 8.0f;
-        const float weights[] = { 1.4f, 0.9f, 0.6f, 0.7f, 0.95f };
-        const float total_weight = 4.55f;
-        const float usable_width = std::max(ImGui::GetContentRegionAvail().x - gap * 5.0f, 200.0f);
-        float widths[6]{};
-        const float action_width = std::max(156.0f, usable_width / 6.2f);
-        const float field_width = std::max(usable_width - action_width, 200.0f);
-        for (int index = 0; index < 5; ++index)
+        const float weights[] = { 1.4f, 0.8f, 1.1f };
+        const float total_weight = 3.3f;
+        const float usable_width = std::max(ImGui::GetContentRegionAvail().x - gap * 3.0f, 200.0f);
+        float widths[4]{};
+        const float action_width = std::max(156.0f, usable_width * 0.10f);
+        const float field_width = std::max(usable_width - action_width - gap * 1.0f, 200.0f);
+        for (int index = 0; index < 3; ++index)
         {
             widths[index] = field_width * weights[index] / total_weight;
         }
-        widths[5] = action_width;
+        widths[3] = action_width;
         float column_x = start_x;
         auto begin_column = [&](const char* label) {
             ImGui::SetCursorPos(ImVec2(column_x, row_top));
@@ -430,34 +430,8 @@ namespace psl
         ImGui::EndGroup();
         column_x += widths[0] + gap;
 
-        begin_column("Surface");
-        ImGui::SetNextItemWidth(widths[1]);
-        int surface_index = 0;
-        for (int i = 0; i < static_cast<int>(std::size(kSurfaces)); ++i)
-        {
-            if (kSurfaces[i] == surface)
-            {
-                surface_index = i;
-            }
-        }
-        if (ImGui::Combo("##surface", &surface_index, kSurfaceLabels, static_cast<int>(std::size(kSurfaces))))
-        {
-            set_surface(kSurfaces[surface_index]);
-        }
-        ImGui::EndGroup();
-        column_x += widths[1] + gap;
-
-        begin_column("Playback");
-        if (ImGui::Button(playing ? "Pause" : "Play"))
-        {
-            playing = !playing;
-            mark_state_dirty();
-        }
-        ImGui::EndGroup();
-        column_x += widths[2] + gap;
-
         begin_column("Time");
-        ImGui::SetNextItemWidth(widths[3]);
+        ImGui::SetNextItemWidth(widths[1]);
         if (ImGui::DragScalar("##time", ImGuiDataType_Double, &play_time, 0.05f, nullptr, nullptr, "%.2f"))
         {
             mark_state_dirty();
@@ -467,12 +441,12 @@ namespace psl
             ImGui::SetTooltip("Animation time in seconds");
         }
         ImGui::EndGroup();
-        column_x += widths[3] + gap;
+        column_x += widths[1] + gap;
 
         char time_scale_label[64]{};
         std::snprintf(time_scale_label, sizeof(time_scale_label), "Time scale %.2fx", time_scale);
         begin_column(time_scale_label);
-        ImGui::SetNextItemWidth(widths[4] - 38.0f);
+        ImGui::SetNextItemWidth(std::max(widths[2] - 100.0f, 80.0f));
         if (ImGui::SliderFloat("##time_scale", &time_scale, 0.0f, 4.0f, ""))
         {
             mark_state_dirty();
@@ -490,8 +464,14 @@ namespace psl
                 mark_state_dirty();
             }
         }
+        ImGui::SameLine(0.0f, 4.0f);
+        if (ImGui::Button(playing ? "Pause" : "Play", ImVec2(58.0f, 0.0f)))
+        {
+            playing = !playing;
+            mark_state_dirty();
+        }
         ImGui::EndGroup();
-        column_x += widths[4] + gap;
+        column_x += widths[2] + gap;
 
         begin_column("Actions");
         if (ImGui::Button("Recompile"))
@@ -896,6 +876,9 @@ namespace psl
                 "7. The Compiler tab lists shader, Lua, graph, and project problems; click a problem to open its source at the reported line.");
             ImGui::TextUnformatted("8. The Code Editor is multi-tab and supports HLSL, HLSI, and Lua with save, save all, and close.");
             ImGui::TextUnformatted("9. Save writes the project state, graphs, manifest, and open editor tabs. Ctrl+S saves the whole project.");
+            ImGui::TextUnformatted(
+                "10. In the viewport, WASD moves the camera, Q/E lowers or raises it, Shift boosts speed, and the left mouse button looks.");
+            ImGui::TextUnformatted("11. Sun Light and Ambient Light are scene nodes; connect them to Scene Output.");
             ImGui::TextUnformatted("Scenarios are managed from the Project menu; shader errors stay in the compile log.");
             ImGui::Separator();
             ImGui::TextDisabled("Shortcuts: Ctrl+S saves the project including open editor tabs. Drag the panel dividers to resize.");

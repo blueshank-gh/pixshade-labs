@@ -76,6 +76,14 @@ namespace psl
             {
                 return ImVec4(0.28f, 0.24f, 0.12f, 1.0f);
             }
+            if (category == "Camera")
+            {
+                return ImVec4(0.20f, 0.18f, 0.32f, 1.0f);
+            }
+            if (category == "Lighting")
+            {
+                return ImVec4(0.30f, 0.24f, 0.10f, 1.0f);
+            }
             return ImVec4(0.18f, 0.18f, 0.20f, 1.0f);
         }
 
@@ -182,6 +190,16 @@ namespace psl
                     }
                     std::snprintf(buffer, sizeof(buffer), "%zu pass%s", value.pass->passes.size(), value.pass->passes.size() == 1 ? "" : "es");
                     return buffer;
+                case PortType::Lighting:
+                    if (!value.lighting)
+                    {
+                        return "(no lighting)";
+                    }
+                    if (value.lighting->has_sun && value.lighting->has_ambient)
+                    {
+                        return "sun + ambient";
+                    }
+                    return value.lighting->has_sun ? "sun" : "ambient";
             }
             return {};
         }
@@ -263,6 +281,10 @@ namespace psl
             if (node.type == "scene.primitive")
             {
                 return node.params.get_string("surface");
+            }
+            if (node.type == "scene.bsp")
+            {
+                return file_name(node.params.get_string("path"));
             }
             if (node.type == "shader.lua")
             {
@@ -498,7 +520,11 @@ namespace psl
             ImGui::TextColored(ImVec4(0.95f, 0.72f, 0.30f, 1.0f), "Add Node");
             ImGui::TextDisabled("%s workflow", document.graph.kind == GraphKind::Scene ? "Scene" : "Shader");
             ImGui::Spacing();
-            if (ImGui::Button("Add Comment", ImVec2(160.0f, 0.0f)))
+            const float annotation_gap = ImGui::GetStyle().ItemSpacing.x;
+            const float annotation_available = std::max(ImGui::GetContentRegionAvail().x - 1.0f, 1.0f);
+            const float annotation_left_width = std::floor(std::max((annotation_available - annotation_gap) * 0.5f, 1.0f));
+            const float annotation_right_width = std::max(annotation_available - annotation_gap - annotation_left_width, 1.0f);
+            if (ImGui::Button("Add Comment", ImVec2(annotation_left_width, 0.0f)))
             {
                 Annotation annotation;
                 annotation.kind = AnnotationKind::Comment;
@@ -512,7 +538,7 @@ namespace psl
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button("Add Group", ImVec2(160.0f, 0.0f)))
+            if (ImGui::Button("Add Group", ImVec2(annotation_right_width, 0.0f)))
             {
                 Annotation annotation;
                 annotation.kind = AnnotationKind::Group;
@@ -1309,13 +1335,13 @@ namespace psl
             }
         }
 
-        bool browse_obj_path(App& app, std::string& path)
+        bool browse_file_path(App& app, std::string& path, const wchar_t* filter)
         {
             wchar_t selected_file[MAX_PATH * 4]{};
             OPENFILENAMEW dialog{};
             dialog.lStructSize = sizeof(dialog);
             dialog.hwndOwner = app.window;
-            dialog.lpstrFilter = L"Wavefront OBJ (*.obj)\0*.obj\0All files\0*.*\0";
+            dialog.lpstrFilter = filter;
             dialog.lpstrFile = selected_file;
             dialog.nMaxFile = static_cast<DWORD>(sizeof(selected_file) / sizeof(selected_file[0]));
             dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
@@ -1348,9 +1374,10 @@ namespace psl
 
             if (!choices.empty())
             {
+                const bool texture_choice = node.type == "shader.sampler" && param.name == "texture";
                 std::string current = node.params.get_string(param.name, param.default_value.as_string());
                 ImGui::TextDisabled("%s", param.label.c_str());
-                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SetNextItemWidth(texture_choice ? -88.0f : -1.0f);
                 std::string id = "##" + param.name;
                 if (ImGui::BeginCombo(id.c_str(), current.empty() ? "(none)" : current.c_str()))
                 {
@@ -1369,10 +1396,33 @@ namespace psl
                     }
                     ImGui::EndCombo();
                 }
+                if (texture_choice)
+                {
+                    ImGui::SameLine();
+                    if (ImGui::Button("Load..."))
+                    {
+                        std::string path;
+                        if (browse_file_path(
+                                app, path,
+                                L"Images (*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff)\0*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff\0All files\0*.*\0"))
+                        {
+                            std::string error;
+                            if (app.textures.load_image(app.renderer.device(), path, error))
+                            {
+                                node.params.set(param.name, Json("file:" + normalized_path(path)));
+                                touch_graph(app, document);
+                            }
+                            else
+                            {
+                                app.status = error;
+                            }
+                        }
+                    }
+                }
                 return;
             }
 
-            if (node.type == "scene.mesh" && param.name == "path")
+            if ((node.type == "scene.mesh" || node.type == "scene.bsp") && param.name == "path")
             {
                 char buffer[512]{};
                 std::string text = node.params.get_string(param.name, param.default_value.as_string());
@@ -1389,7 +1439,9 @@ namespace psl
                 if (ImGui::Button("Browse..."))
                 {
                     std::string selected;
-                    if (browse_obj_path(app, selected))
+                    const wchar_t* filter = node.type == "scene.bsp" ? L"Source BSP (*.bsp)\0*.bsp\0All files\0*.*\0"
+                                                                     : L"Wavefront OBJ (*.obj)\0*.obj\0All files\0*.*\0";
+                    if (browse_file_path(app, selected, filter))
                     {
                         node.params.set(param.name, Json(selected));
                         touch_graph(app, document);

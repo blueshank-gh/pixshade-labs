@@ -7,7 +7,7 @@
       "id": 1,
       "type": "shader.program",
       "pos": [
-        80,
+        70,
         120
       ],
       "params": {
@@ -29,8 +29,8 @@
       "id": 3,
       "type": "shader.color",
       "pos": [
-        80,
-        240
+        76,
+        248
       ],
       "params": {
         "color": [

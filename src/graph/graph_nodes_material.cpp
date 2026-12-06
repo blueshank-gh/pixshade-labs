@@ -68,8 +68,8 @@ namespace psl
 
                     if (inputs.size() < 2 || !inputs[1].pass)
                     {
-                        error = "register node needs a Pass input";
-                        return false;
+                        outputs[0] = Value::make_pass(nullptr);
+                        return true;
                     }
                     if (inputs[1].pass->passes.empty())
                     {
@@ -93,6 +93,7 @@ namespace psl
                 def.kind = GraphKind::Shader;
                 def.params = {
                     int_param("index", "Index", 0, 0, 15),
+                    enum_param("stage", "Stage", "ps", { "ps", "vs" }),
                     string_param("texture", "Texture", "white"),
                 };
                 def.inputs = { { "Pass", PortType::Pass } };
@@ -103,23 +104,32 @@ namespace psl
                         return false;
                     }
                     int index = param_int(node.params, "index", 0);
-                    if (index < 0 || index >= 16)
+                    bool vertex = param_string(node.params, "stage", "ps") == "vs";
+                    int limit = vertex ? 4 : 16;
+                    if (index < 0 || index >= limit)
                     {
-                        error = "sampler index is out of range";
+                        error = vertex ? "vertex sampler index is out of range" : "sampler index is out of range";
                         return false;
                     }
                     const std::string texture = param_string(node.params, "texture", "white");
                     if (inputs.empty() || !inputs[0].pass)
                     {
-                        error = "sampler node needs a Pass input";
-                        return false;
+                        outputs[0] = Value::make_pass(nullptr);
+                        return true;
                     }
                     if (inputs[0].pass->passes.empty())
                     {
                         error = "sampler node has an empty pass";
                         return false;
                     }
-                    inputs[0].pass->passes.back().samplers[index] = texture;
+                    if (vertex)
+                    {
+                        inputs[0].pass->passes.back().vertex_samplers[index] = texture;
+                    }
+                    else
+                    {
+                        inputs[0].pass->passes.back().samplers[index] = texture;
+                    }
                     outputs[0] = Value::make_pass(inputs[0].pass);
                     return true;
                 };
@@ -154,8 +164,8 @@ namespace psl
                     };
                     if (inputs.empty() || !inputs[0].pass)
                     {
-                        error = "render state node needs a Pass input";
-                        return false;
+                        outputs[0] = Value::make_pass(nullptr);
+                        return true;
                     }
                     if (inputs[0].pass->passes.empty())
                     {

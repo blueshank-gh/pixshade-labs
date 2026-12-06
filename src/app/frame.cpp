@@ -361,7 +361,9 @@ namespace psl
 
         prepare_begin = now();
 
-        if (sync_sky_radius && (surface == SurfaceType::Sky || surface == SurfaceType::SkyDome) && ps_registers[3].w >= 1.0f)
+        const SurfaceType preview_surface = workflow_enabled && scene_result.valid ? scene_result.surface : surface;
+        if (sync_sky_radius && !workflow_enabled && (preview_surface == SurfaceType::Sky || preview_surface == SurfaceType::SkyDome)
+            && ps_registers[3].w >= 1.0f)
         {
             float radius = ps_registers[3].w;
             if (std::abs(surface_params.sky_radius - radius) > 0.01f)
@@ -383,7 +385,7 @@ namespace psl
 
         const Mesh* render_mesh = &mesh;
         std::uint64_t render_revision = mesh_revision;
-        bool render_screen = surface == SurfaceType::Screen;
+        bool render_screen = preview_surface == SurfaceType::Screen;
         if (workflow_enabled && scene_result.valid && scene_result.mesh)
         {
             render_mesh = scene_result.mesh.get();
@@ -412,7 +414,7 @@ namespace psl
 
         auto draw_material = [&](const std::string& pixel_name, const std::string& vertex_name, const RenderState& state,
                                  const std::array<Vec4, 256>& vertex_registers, const std::array<Vec4, 224>& pixel_registers,
-                                 const std::map<int, std::string>& samplers) {
+                                 const std::map<int, std::string>& samplers, const std::map<int, std::string>* vertex_samplers) {
             ShaderEntry* pixel = library.find(pixel_name);
             ShaderEntry* vertex = library.find(vertex_name);
 
@@ -462,16 +464,42 @@ namespace psl
                 }
             }
 
-            for (int index = 0; index < 4; ++index)
+            if (vertex_samplers)
             {
-                auto choice = vertex_sampler_choices.find(index);
-                if (choice != vertex_sampler_choices.end() && !choice->second.empty())
+                if (IDirect3DTexture9* white = textures.get("white"))
                 {
-                    if (IDirect3DTexture9* texture = textures.get(choice->second))
+                    for (int index = 0; index < 4; ++index)
                     {
-                        request.vertex_textures[index] = texture;
+                        request.vertex_textures[index] = white;
                     }
                 }
+                for (const auto& [index, id] : *vertex_samplers)
+                {
+                    if (index >= 0 && index < 4)
+                    {
+                        if (IDirect3DTexture9* texture = textures.get(id))
+                        {
+                            request.vertex_textures[index] = texture;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                for (int index = 0; index < 4; ++index)
+                {
+                    auto choice = vertex_sampler_choices.find(index);
+                    if (choice != vertex_sampler_choices.end() && !choice->second.empty())
+                    {
+                        if (IDirect3DTexture9* texture = textures.get(choice->second))
+                        {
+                            request.vertex_textures[index] = texture;
+                        }
+                    }
+                }
+            }
+            for (int index = 0; index < 4; ++index)
+            {
                 auto sampler_state = vertex_sampler_states.find(index);
                 if (sampler_state != vertex_sampler_states.end())
                 {
@@ -502,12 +530,12 @@ namespace psl
         {
             for (const MaterialPass& pass : material_result.passes)
             {
-                draw_material(pass.pixel, pass.vertex, pass.state, pass.vertex_registers, pass.pixel_registers, pass.samplers);
+                draw_material(pass.pixel, pass.vertex, pass.state, pass.vertex_registers, pass.pixel_registers, pass.samplers, &pass.vertex_samplers);
             }
         }
         else
         {
-            draw_material(ps_name, vs_name, render_state, vs_registers, ps_registers, sampler_choices[ps_name]);
+            draw_material(ps_name, vs_name, render_state, vs_registers, ps_registers, sampler_choices[ps_name], nullptr);
         }
         if (!project_loaded)
         {

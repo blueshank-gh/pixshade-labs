@@ -6,17 +6,60 @@
     {
       "id": 1,
       "type": "scene.mesh",
-      "pos": [ 80, 120 ],
-      "params": { "path": "assets/shape.obj", "scale": 1.0 }
+      "pos": [
+        80,
+        120
+      ],
+      "params": {
+        "path": "assets/shape.obj",
+        "scale": 1
+      }
     },
     {
       "id": 2,
       "type": "scene.output",
-      "pos": [ 420, 120 ],
-      "params": { "material": "obj", "surface": "object" }
+      "pos": [
+        264,
+        120
+      ],
+      "params": {
+        "material": "obj",
+        "surface": "object"
+      }
     }
   ],
   "links": [
-    { "from": { "node": 1, "port": 0 }, "to": { "node": 2, "port": 0 } }
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 3,
+      "kind": "comment",
+      "pos": [
+        80,
+        48
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "Here we are using a custom .obj file to render in the scene.",
+      "z": 0
+    }
   ]
 }

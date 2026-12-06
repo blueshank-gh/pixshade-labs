@@ -161,6 +161,11 @@ namespace psl
             return param;
         }
 
+        inline ParamDef color_param(const char* name, const char* label, const Vec3& value)
+        {
+            return vec4_param(name, label, Vec4(value.x, value.y, value.z, 1.0f), ParamKind::Color);
+        }
+
         inline float scalar_value(const Value& value)
         {
             switch (value.type)

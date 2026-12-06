@@ -1,5 +1,6 @@
 #include "data/util.h"
 #include "graph_nodes_internal.h"
+#include "render/bsp_map.h"
 #include "render/obj_loader.h"
 #include "render/surfaces.h"
 
@@ -226,6 +227,55 @@ namespace psl
                 mesh = std::move(stored);
                 return true;
             }
+
+            struct BspMeshCacheEntry
+            {
+                uint64_t stamp = 0;
+                bool displacements = true;
+                bool sky = false;
+                std::shared_ptr<Mesh> mesh;
+                BspMapInfo info;
+            };
+
+            std::map<std::string, BspMeshCacheEntry>& bsp_mesh_cache()
+            {
+                static std::map<std::string, BspMeshCacheEntry> cache;
+                return cache;
+            }
+
+            bool load_cached_bsp(
+                const std::string& path, const BspMapOptions& options, std::shared_ptr<Mesh>& mesh, BspMapInfo& info, std::string& error)
+            {
+                const uint64_t stamp = file_stamp(path);
+                auto& cache = bsp_mesh_cache();
+                auto found = cache.find(path);
+                if (found != cache.end() && found->second.stamp == stamp && found->second.displacements == options.include_displacements
+                    && found->second.sky == options.include_sky)
+                {
+                    mesh = found->second.mesh;
+                    info = found->second.info;
+                    return true;
+                }
+
+                Mesh loaded;
+                BspMapInfo loaded_info;
+                if (!build_bsp_map_mesh(path, options, loaded, loaded_info, error))
+                {
+                    if (found != cache.end())
+                    {
+                        cache.erase(found);
+                    }
+                    return false;
+                }
+
+                auto stored = std::make_shared<Mesh>(std::move(loaded));
+                cache[path] = BspMeshCacheEntry{
+                    stamp, options.include_displacements, options.include_sky, stored, loaded_info,
+                };
+                mesh = std::move(stored);
+                info = loaded_info;
+                return true;
+            }
         } // namespace
 
         void register_scene_nodes(NodeRegistry& registry)
@@ -264,30 +314,6 @@ namespace psl
                     params.depth = param_float(node.params, "depth", params.depth);
                     params.vertex_light = param_bool(node.params, "vertex_light", params.vertex_light);
                     outputs[0] = Value::make_mesh(std::make_shared<Mesh>(build_surface(SurfaceType::Terrain, params)));
-                    return true;
-                };
-                registry.add(std::move(def));
-            }
-            {
-                NodeDef def;
-                def.type = "scene.scenario";
-                def.label = "Scenario Mesh";
-                def.category = "Geometry";
-                def.kind = GraphKind::Scene;
-                def.outputs = { { "Mesh", PortType::Mesh } };
-                def.evaluate = [](const Node& node, const std::vector<Value>&, EvalContext& context, std::vector<Value>& outputs,
-                                  std::string& error) {
-                    if (!require_outputs(node, outputs, 1, error))
-                    {
-                        return false;
-                    }
-                    if (!context.host || !context.host->scenario_params)
-                    {
-                        error = "scenario mesh requires an active scenario";
-                        return false;
-                    }
-                    outputs[0] = Value::make_mesh(
-                        std::make_shared<Mesh>(build_surface(context.host->scenario_surface, *context.host->scenario_params)));
                     return true;
                 };
                 registry.add(std::move(def));
@@ -435,6 +461,61 @@ namespace psl
             }
             {
                 NodeDef def;
+                def.type = "scene.bsp";
+                def.label = "BSP Map";
+                def.category = "Geometry";
+                def.kind = GraphKind::Scene;
+                def.params = {
+                    path_param("path", "BSP path", ""),
+                    bool_param("displacements", "Displacements", true),
+                    bool_param("sky", "Sky surfaces", false),
+                };
+                def.outputs = { { "Mesh", PortType::Mesh } };
+                def.evaluate = [](const Node& node, const std::vector<Value>&, EvalContext& context, std::vector<Value>& outputs,
+                                  std::string& error) {
+                    if (!require_outputs(node, outputs, 1, error))
+                    {
+                        return false;
+                    }
+                    const std::string path = trim_string(param_string(node.params, "path"));
+                    if (path.empty())
+                    {
+                        error = "scene.bsp requires a path";
+                        return false;
+                    }
+
+                    const std::string resolved = resolve_scene_path(context, path);
+                    if (!file_exists(resolved))
+                    {
+                        error = "scene.bsp could not find " + path + " (resolved to " + resolved + ")";
+                        return false;
+                    }
+
+                    BspMapOptions options;
+                    options.include_displacements = param_bool(node.params, "displacements", true);
+                    options.include_sky = param_bool(node.params, "sky", false);
+
+                    std::shared_ptr<Mesh> mesh;
+                    BspMapInfo info;
+                    std::string load_error;
+                    if (!load_cached_bsp(resolved, options, mesh, info, load_error))
+                    {
+                        error = "scene.bsp " + file_name(resolved) + ": " + load_error;
+                        return false;
+                    }
+                    if (!mesh)
+                    {
+                        error = "scene.bsp failed to load " + resolved;
+                        return false;
+                    }
+
+                    outputs[0] = Value::make_mesh(std::move(mesh));
+                    return true;
+                };
+                registry.add(std::move(def));
+            }
+            {
+                NodeDef def;
                 def.type = "scene.transform";
                 def.label = "Transform";
                 def.category = "Geometry";
@@ -470,6 +551,15 @@ namespace psl
                         Vec3 normal = rotate_euler(source.normal, rotation);
                         vertex.normal = length(normal) > 0.0001f ? normalize(normal) : Vec3(0.0f, 0.0f, 1.0f);
                         mesh->vertices.push_back(vertex);
+                    }
+                    mesh->map_mesh = inputs[0].mesh->map_mesh;
+                    if (mesh->map_mesh)
+                    {
+                        const Vec3 center = { inputs[0].mesh->map_center.x * scale.x, inputs[0].mesh->map_center.y * scale.y,
+                                              inputs[0].mesh->map_center.z * scale.z };
+                        const float scale_amount = std::max({ std::abs(scale.x), std::abs(scale.y), std::abs(scale.z) });
+                        mesh->map_center = rotate_euler(center, rotation) + translation;
+                        mesh->map_radius = inputs[0].mesh->map_radius * scale_amount;
                     }
                     outputs[0] = Value::make_mesh(std::move(mesh));
                     return true;
@@ -550,11 +640,69 @@ namespace psl
             }
             {
                 NodeDef def;
+                def.type = "scene.sun";
+                def.label = "Sun Light";
+                def.category = "Lighting";
+                def.kind = GraphKind::Scene;
+                def.params = {
+                    float_param("azimuth", "Azimuth", 48.0, -180.0, 180.0, 1.0),
+                    float_param("elevation", "Elevation", 55.0, -10.0, 90.0, 1.0),
+                    color_param("color", "Color", Vec3(1.0f, 0.94f, 0.84f)),
+                    float_param("intensity", "Intensity", 1.0, 0.0, 8.0, 0.05),
+                };
+                def.outputs = { { "Sun", PortType::Lighting } };
+                def.evaluate = [](const Node& node, const std::vector<Value>&, EvalContext&, std::vector<Value>& outputs, std::string& error) {
+                    if (!require_outputs(node, outputs, 1, error))
+                    {
+                        return false;
+                    }
+                    auto lighting = std::make_shared<SceneLighting>();
+                    lighting->has_sun = true;
+                    lighting->sun_direction = spherical_direction(
+                        param_float(node.params, "azimuth", 48.0f), param_float(node.params, "elevation", 55.0f));
+                    const Vec4 color = param_vec4(node.params, "color", Vec4(1.0f, 0.94f, 0.84f, 1.0f));
+                    lighting->sun_color = { color.x, color.y, color.z };
+                    lighting->sun_intensity = param_float(node.params, "intensity", 1.0f);
+                    outputs[0] = Value::make_lighting(std::move(lighting));
+                    return true;
+                };
+                registry.add(std::move(def));
+            }
+            {
+                NodeDef def;
+                def.type = "scene.ambient";
+                def.label = "Ambient Light";
+                def.category = "Lighting";
+                def.kind = GraphKind::Scene;
+                def.params = {
+                    color_param("color", "Color", Vec3(0.30f, 0.38f, 0.52f)),
+                };
+                def.outputs = { { "Ambient", PortType::Lighting } };
+                def.evaluate = [](const Node& node, const std::vector<Value>&, EvalContext&, std::vector<Value>& outputs, std::string& error) {
+                    if (!require_outputs(node, outputs, 1, error))
+                    {
+                        return false;
+                    }
+                    auto lighting = std::make_shared<SceneLighting>();
+                    lighting->has_ambient = true;
+                    const Vec4 color = param_vec4(node.params, "color", Vec4(0.30f, 0.38f, 0.52f, 1.0f));
+                    lighting->ambient_color = { color.x, color.y, color.z };
+                    outputs[0] = Value::make_lighting(std::move(lighting));
+                    return true;
+                };
+                registry.add(std::move(def));
+            }
+            {
+                NodeDef def;
                 def.type = "scene.output";
                 def.label = "Scene Output";
                 def.category = "Output";
                 def.kind = GraphKind::Scene;
-                def.inputs = { { "Mesh", PortType::Mesh } };
+                def.inputs = {
+                    { "Mesh", PortType::Mesh },
+                    { "Sun", PortType::Lighting },
+                    { "Ambient", PortType::Lighting },
+                };
                 def.params = {
                     string_param("material", "Material graph", ""),
                     enum_param("surface", "Surface", "scenario", { "scenario", "terrain", "object", "sky", "skydome", "screen" }),
@@ -575,6 +723,37 @@ namespace psl
                         return false;
                     }
                     context.scene->mesh = inputs[0].mesh;
+                    context.scene->map_scene = context.scene->mesh->map_mesh;
+                    context.scene->map_center = context.scene->mesh->map_center;
+                    context.scene->map_radius = context.scene->mesh->map_radius;
+                    SceneLighting lighting;
+                    bool has_lighting = false;
+                    if (inputs.size() > 1 && inputs[1].lighting)
+                    {
+                        const SceneLighting& sun = *inputs[1].lighting;
+                        if (sun.has_sun)
+                        {
+                            lighting.has_sun = true;
+                            lighting.sun_direction = sun.sun_direction;
+                            lighting.sun_color = sun.sun_color;
+                            lighting.sun_intensity = sun.sun_intensity;
+                            has_lighting = true;
+                        }
+                    }
+                    if (inputs.size() > 2 && inputs[2].lighting)
+                    {
+                        const SceneLighting& ambient = *inputs[2].lighting;
+                        if (ambient.has_ambient)
+                        {
+                            lighting.has_ambient = true;
+                            lighting.ambient_color = ambient.ambient_color;
+                            has_lighting = true;
+                        }
+                    }
+                    if (has_lighting)
+                    {
+                        context.scene->lighting = lighting;
+                    }
                     std::string surface_name = lowercase(param_string(node.params, "surface", "scenario"));
                     if (surface_name == "scenario" && context.host)
                     {

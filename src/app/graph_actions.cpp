@@ -466,6 +466,7 @@ namespace psl
         shader_graphs.clear();
         workflow_error.clear();
         scene_result = SceneResult{};
+        scene_is_map = false;
         material_result = MaterialResult{};
         workflow_scene_dirty = true;
         workflow_mesh_revision = 0;

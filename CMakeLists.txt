@@ -129,6 +129,7 @@ set(PSL_SCRIPT_SOURCES
     src/script/script_engine.cpp
 )
 set(PSL_RENDER_SOURCES
+    src/render/bsp_map.cpp
     src/render/obj_loader.cpp
     src/render/renderer.cpp
     src/render/shader.cpp

@@ -11,9 +11,9 @@
         120
       ],
       "params": {
+        "name": "Main",
         "pixel": "pulse_ps30",
-        "vertex": "mesh_vs30",
-        "name": "Main"
+        "vertex": "mesh_vs30"
       }
     },
     {
@@ -78,6 +78,28 @@
         "node": 2,
         "port": 0
       }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 5,
+      "kind": "comment",
+      "pos": [
+        80,
+        16
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "Here I am providing information into the shader using its register.\nSo now you can see this pulse animation which is from the time component.",
+      "z": 0
     }
   ]
 }

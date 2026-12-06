@@ -71,14 +71,6 @@ namespace psl
             return index <= 216;
         }
 
-        void mark_if(bool changed, App& app)
-        {
-            if (changed)
-            {
-                app.mark_mesh_dirty();
-            }
-        }
-
         void mark_state_if(bool changed, App& app)
         {
             if (changed)
@@ -541,105 +533,17 @@ namespace psl
             }
         }
 
-        void draw_surface_tab(App& app)
+        void draw_material_constants(App& app)
         {
-            ImGui::PushID("surface");
-            int surface_index = 0;
-            for (int i = 0; i < static_cast<int>(std::size(kSurfaces)); ++i)
-            {
-                if (kSurfaces[i] == app.surface)
-                {
-                    surface_index = i;
-                }
-            }
-
-            if (ImGui::Combo("Surface type", &surface_index, kSurfaceLabels, static_cast<int>(std::size(kSurfaces))))
-            {
-                app.set_surface(kSurfaces[surface_index]);
-            }
-
-            SurfaceParams& params = app.surface_params;
-            if (app.surface == SurfaceType::Terrain)
-            {
-                mark_if(ImGui::DragFloat("Size", &params.size, 4.0f, 64.0f, 8192.0f, "%.0f"), app);
-                mark_if(ImGui::SliderInt("Grid", &params.grid, 8, 512), app);
-                mark_if(ImGui::DragFloat("Height amplitude", &params.height_amplitude, 0.2f, 0.0f, 200.0f, "%.1f"), app);
-                mark_if(ImGui::DragFloat("Height frequency", &params.height_frequency, 0.0002f, 0.0002f, 0.2f, "%.4f"), app);
-                mark_if(ImGui::SliderInt("Height seed", &params.height_seed, 0, 999), app);
-                mark_if(ImGui::SliderFloat("Amount", &params.amount, 0.0f, 1.0f, "%.2f"), app);
-                mark_if(ImGui::SliderFloat("Amount variation", &params.amount_variation, 0.0f, 1.0f, "%.2f"), app);
-                mark_if(ImGui::SliderFloat("Cover", &params.cover, 0.0f, 1.0f, "%.2f"), app);
-                mark_if(ImGui::DragFloat("Depth", &params.depth, 0.1f, 0.0f, 64.0f, "%.1f"), app);
-                mark_if(ImGui::Checkbox("Bake vertex light", &params.vertex_light), app);
-            }
-            else if (app.surface == SurfaceType::Sky || app.surface == SurfaceType::SkyDome)
-            {
-                mark_if(ImGui::DragFloat("Radius", &params.sky_radius, 4.0f, 1.0f, 100000.0f, "%.0f"), app);
-                mark_if(ImGui::DragFloat("Height", &params.sky_height, 1.0f, -10000.0f, 100000.0f, "%.0f"), app);
-                mark_if(ImGui::DragFloat("Tile", &params.sky_tile, 2.0f, 1.0f, 100000.0f, "%.0f"), app);
-                mark_if(ImGui::DragFloat("Scroll U", &params.sky_scroll_u, 0.002f, -100.0f, 100.0f, "%.4f"), app);
-                mark_if(ImGui::DragFloat("Scroll V", &params.sky_scroll_v, 0.002f, -100.0f, 100.0f, "%.4f"), app);
-                mark_state_if(ImGui::Checkbox("Sync radius from C3.w", &app.sync_sky_radius), app);
-                ImGui::SameLine();
-                if (ImGui::Button("Fit to C3.w"))
-                {
-                    app.fit_sky_radius_to_register();
-                }
-                if (app.surface == SurfaceType::SkyDome)
-                {
-                    mark_if(ImGui::SliderInt("Segments", &params.sky_segments, 8, 256), app);
-                    mark_if(ImGui::SliderInt("Rings", &params.sky_rings, 4, 128), app);
-                    mark_if(ImGui::Checkbox("Limit elevation", &params.sky_elevation_limit), app);
-                }
-            }
-            else if (app.surface == SurfaceType::Object)
-            {
-                mark_if(ImGui::DragFloat3("Box size", &params.box_size.x, 1.0f, 1.0f, 10000.0f, "%.0f"), app);
-                mark_if(ImGui::SliderInt("Subdivisions", &params.box_subdivisions, 1, 16), app);
-            }
-            else
-            {
-                ImGui::TextWrapped(
-                    "Screen surface ignores the selected vertex shader and draws the pixel shader "
-                    "across the full render target.");
-            }
-
-            ImGui::Separator();
-            bool auto_model = params.auto_model_translation;
-            if (ImGui::Checkbox("Auto model matrix data", &auto_model))
-            {
-                params.auto_model_translation = auto_model;
-                app.mark_mesh_dirty();
-            }
-            ImGui::TextWrapped(
-                "Terrain uses (cover, 0, depth). Sky uses the eye position. The active vertex shader "
-                "reads this surface data from cModel[0][3].");
-            if (!params.auto_model_translation)
-            {
-                if (ImGui::DragFloat3("Model translation", &params.model_translation.x, 0.1f, -100000.0f, 100000.0f, "%.2f"))
-                {
-                    app.mark_state_dirty();
-                }
-            }
-            Vec3 applied = params.model_translation;
-            if (params.auto_model_translation)
-            {
-                if (app.surface == SurfaceType::Terrain)
-                {
-                    applied = { params.cover, 0.0f, params.depth };
-                }
-                else if (app.surface == SurfaceType::Sky || app.surface == SurfaceType::SkyDome)
-                {
-                    applied = app.camera.eye;
-                }
-                else
-                {
-                    applied = { 0.0f, 0.0f, 0.0f };
-                }
-            }
-            ImGui::Text("cModel translation: %.3f %.3f %.3f", applied.x, applied.y, applied.z);
-            ImGui::Text("Mesh: %zu vertices, %zu triangles", app.mesh.vertices.size(), app.mesh.indices.size() / 3);
-            ImGui::PopID();
+            auto& edit = app.ps_edit();
+            ImGui::TextUnformatted("Pixel shader registers c0-c2");
+            ImGui::TextDisabled("Generic pixel constants. Examples use these for tint and glow.");
+            mark_state_if(ImGui::DragFloat3("c0.xyz", &edit.base[0].x, 1.0f, -100000.0f, 100000.0f, "%.1f"), app);
+            mark_state_if(ImGui::DragFloat("c0.w", &edit.base[0].w, 1.0f, 1.0f, 100000.0f, "%.1f"), app);
+            mark_state_if(ImGui::ColorEdit3("c1.rgb", &edit.base[1].x), app);
+            mark_state_if(ImGui::DragFloat("c1.w", &edit.base[1].w, 0.01f, -2.0f, 1.0f, "%.3f"), app);
+            mark_state_if(ImGui::DragFloat3("c2.xyz", &edit.base[2].x, 0.01f, -1.0f, 1.0f, "%.3f"), app);
+            mark_state_if(ImGui::DragFloat("c2.w", &edit.base[2].w, 0.01f, -2.0f, 1.0f, "%.3f"), app);
         }
 
         void draw_material_tab(App& app)
@@ -711,11 +615,15 @@ namespace psl
             {
                 app.reload_shaders();
             }
+            ImGui::Separator();
+            draw_material_constants(app);
         }
 
-        void draw_camera_tab(App& app)
+        void draw_view_tab(App& app)
         {
-            ImGui::PushID("camera");
+            ImGui::PushID("view");
+            ImGui::TextUnformatted("Editor camera");
+            ImGui::TextDisabled("Saved with the project.");
             Camera& camera = app.camera;
             mark_state_if(ImGui::DragFloat3("Target", &camera.target.x, 0.5f, -100000.0f, 100000.0f, "%.1f"), app);
             mark_state_if(ImGui::DragFloat("Yaw", &camera.yaw_degrees, 0.25f, -360.0f, 360.0f, "%.1f"), app);
@@ -727,9 +635,12 @@ namespace psl
 
             ImGui::Text("Eye: %.2f %.2f %.2f", camera.eye.x, camera.eye.y, camera.eye.z);
             ImGui::Text("Forward: %.2f %.2f %.2f", camera.forward.x, camera.forward.y, camera.forward.z);
-            ImGui::TextWrapped(
-                "Left drag orbits. Middle drag or shift+left drag pans. Wheel zooms; on sky surfaces the "
-                "wheel changes the field of view.");
+            ImGui::TextWrapped("Left drag: look");
+            ImGui::TextWrapped("Map scenes: look from the eye");
+            ImGui::TextWrapped("Other scenes: orbit the target");
+            ImGui::TextWrapped("Middle drag or Shift+left: pan");
+            ImGui::TextWrapped("Wheel: zoom");
+            ImGui::TextWrapped("Sky surfaces: wheel adjusts FOV");
             if (ImGui::Button("Reset to preset"))
             {
                 app.reset_camera_to_preset();
@@ -742,42 +653,28 @@ namespace psl
                 camera.update();
                 app.mark_state_dirty();
             }
-            ImGui::PopID();
-        }
-
-        void draw_light_tab(App& app)
-        {
-            ImGui::PushID("light");
-            SurfaceParams& params = app.surface_params;
-            float azimuth = degrees(std::atan2(params.sun_direction.y, params.sun_direction.x));
-            float elevation = degrees(std::asin(std::clamp(params.sun_direction.z, -1.0f, 1.0f)));
-            bool changed = false;
-            if (ImGui::SliderFloat("Sun azimuth", &azimuth, -180.0f, 180.0f, "%.1f"))
+            if (app.scene_result.map_scene && app.scene_result.map_radius > 0.0f)
             {
-                params.sun_direction = spherical_direction(azimuth, elevation);
-                changed = true;
+                ImGui::SameLine();
+                if (ImGui::Button("Frame map"))
+                {
+                    const float lift = std::max(app.scene_result.map_radius * 0.75f, 128.0f);
+                    camera.target = Vec3(app.scene_result.map_center.x, app.scene_result.map_center.y, app.scene_result.map_center.z + lift);
+                    camera.yaw_degrees = -90.0f;
+                    camera.pitch_degrees = -40.0f;
+                    camera.distance = 0.001f;
+                    camera.far_plane = std::max(camera.far_plane, std::max(app.scene_result.map_radius * 3.0f, 5000.0f));
+                    camera.update();
+                    app.mark_state_dirty();
+                }
             }
-            if (ImGui::SliderFloat("Sun elevation", &elevation, -10.0f, 90.0f, "%.1f"))
-            {
-                params.sun_direction = spherical_direction(azimuth, elevation);
-                changed = true;
-            }
-            changed |= ImGui::ColorEdit3("Sun color", &params.sun_color.x);
-            changed |= ImGui::SliderFloat("Sun intensity", &params.sun_intensity, 0.0f, 8.0f, "%.2f");
-            changed |= ImGui::ColorEdit3("Ambient", &params.ambient_color.x);
-            changed |= ImGui::Checkbox("Bake vertex light", &params.vertex_light);
-            mark_if(changed, app);
 
-            auto& edit = app.ps_edit();
             ImGui::Separator();
-            ImGui::TextUnformatted("Pixel shader registers c0-c2");
-            ImGui::TextDisabled("Generic pixel constants. Examples use these for tint and glow.");
-            mark_state_if(ImGui::DragFloat3("c0.xyz", &edit.base[0].x, 1.0f, -100000.0f, 100000.0f, "%.1f"), app);
-            mark_state_if(ImGui::DragFloat("c0.w", &edit.base[0].w, 1.0f, 1.0f, 100000.0f, "%.1f"), app);
-            mark_state_if(ImGui::ColorEdit3("c1.rgb", &edit.base[1].x), app);
-            mark_state_if(ImGui::DragFloat("c1.w", &edit.base[1].w, 0.01f, -2.0f, 1.0f, "%.3f"), app);
-            mark_state_if(ImGui::DragFloat3("c2.xyz", &edit.base[2].x, 0.01f, -1.0f, 1.0f, "%.3f"), app);
-            mark_state_if(ImGui::DragFloat("c2.w", &edit.base[2].w, 0.01f, -2.0f, 1.0f, "%.3f"), app);
+            const Mesh* display_mesh = app.workflow_enabled && app.scene_result.valid ? app.scene_result.mesh.get() : &app.mesh;
+            if (display_mesh)
+            {
+                ImGui::Text("Mesh: %zu vertices, %zu triangles", display_mesh->vertices.size(), display_mesh->indices.size() / 3);
+            }
             ImGui::PopID();
         }
 
@@ -798,13 +695,9 @@ namespace psl
                 app.draw_node_inspector();
                 ImGui::EndTabItem();
             }
-            if (ImGui::BeginTabItem("Scene"))
+            if (ImGui::BeginTabItem("View"))
             {
-                draw_surface_tab(app);
-                ImGui::Separator();
-                draw_camera_tab(app);
-                ImGui::Separator();
-                draw_light_tab(app);
+                draw_view_tab(app);
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Material"))
@@ -828,8 +721,11 @@ namespace psl
                 draw_int_bool_register_panel(app, app.register_stage == 1);
                 ImGui::Separator();
                 draw_sampler_panel(app);
-                ImGui::Separator();
-                draw_vertex_sampler_panel(app);
+                if (!app.workflow_enabled)
+                {
+                    ImGui::Separator();
+                    draw_vertex_sampler_panel(app);
+                }
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();

@@ -438,6 +438,7 @@ namespace psl
         bool workflow_enabled = false;
         std::string workflow_preview_material;
         bool workflow_scene_dirty = true;
+        bool scene_is_map = false;
         bool focus_node_inspector = false;
         std::string workflow_error;
         std::string editor_diagnostics_signature;

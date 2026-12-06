@@ -199,8 +199,16 @@ namespace psl
                 }
                 else if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
                 {
+                    const bool free_look = app.workflow_enabled && app.scene_result.valid && app.scene_result.map_scene;
+                    const Vec3 eye = app.camera.eye;
                     app.camera.yaw_degrees += delta.x * 0.25f;
                     app.camera.pitch_degrees = std::clamp(app.camera.pitch_degrees - delta.y * 0.25f, -89.0f, 89.0f);
+                    if (free_look)
+                    {
+                        app.camera.update();
+                        app.camera.target = eye + app.camera.forward * app.camera.distance;
+                        app.camera.update();
+                    }
                 }
                 if (delta.x != 0.0f || delta.y != 0.0f)
                 {
@@ -209,7 +217,8 @@ namespace psl
             }
             if (hovered && io.MouseWheel != 0.0f)
             {
-                if (app.surface == SurfaceType::Sky || app.surface == SurfaceType::SkyDome)
+                const SurfaceType active_surface = app.workflow_enabled && app.scene_result.valid ? app.scene_result.surface : app.surface;
+                if (active_surface == SurfaceType::Sky || active_surface == SurfaceType::SkyDome)
                 {
                     app.camera.fov_degrees = std::clamp(app.camera.fov_degrees - io.MouseWheel * 2.0f, 20.0f, 120.0f);
                 }
@@ -218,6 +227,44 @@ namespace psl
                     app.camera.distance = std::clamp(app.camera.distance * std::pow(0.85f, io.MouseWheel), 0.01f, 100000.0f);
                 }
                 app.mark_state_dirty();
+            }
+            if (hovered)
+            {
+                const float delta_time = std::min(io.DeltaTime, 0.1f);
+                Vec3 move;
+                const Vec3 forward = normalize(app.camera.forward);
+                const Vec3 right = normalize(cross(Vec3(0.0f, 0.0f, 1.0f), forward));
+                const Vec3 up = normalize(cross(forward, right));
+                if (ImGui::IsKeyDown(ImGuiKey_W))
+                {
+                    move += forward;
+                }
+                if (ImGui::IsKeyDown(ImGuiKey_S))
+                {
+                    move -= forward;
+                }
+                if (ImGui::IsKeyDown(ImGuiKey_D))
+                {
+                    move += right;
+                }
+                if (ImGui::IsKeyDown(ImGuiKey_A))
+                {
+                    move -= right;
+                }
+                if (ImGui::IsKeyDown(ImGuiKey_E))
+                {
+                    move += up;
+                }
+                if (ImGui::IsKeyDown(ImGuiKey_Q))
+                {
+                    move -= up;
+                }
+                if (length(move) > 0.0001f)
+                {
+                    const float speed = io.KeyShift ? 2400.0f : 800.0f;
+                    app.camera.target += normalize(move) * (speed * delta_time);
+                    app.mark_state_dirty();
+                }
             }
 
             ImDrawList* draw = ImGui::GetWindowDrawList();

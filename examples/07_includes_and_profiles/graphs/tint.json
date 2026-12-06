@@ -11,9 +11,9 @@
         120
       ],
       "params": {
+        "name": "Main",
         "pixel": "tint_ps30",
-        "vertex": "mesh_vs30",
-        "name": "Main"
+        "vertex": "mesh_vs30"
       }
     },
     {
@@ -36,6 +36,28 @@
         "node": 2,
         "port": 0
       }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 3,
+      "kind": "comment",
+      "pos": [
+        80,
+        208
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "This shows how you can use includes in HLSL files.\nThere is also another shader graph here, just click the drop down and select \"pulse\".",
+      "z": 0
     }
   ]
 }
