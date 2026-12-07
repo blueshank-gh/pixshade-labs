@@ -444,6 +444,10 @@ namespace psl
         std::string editor_diagnostics_signature;
         SceneResult scene_result;
         MaterialResult material_result;
+        std::map<std::string, MaterialResult> material_results;
+        std::vector<MaterialResult> post_results;
+        Mesh post_mesh;
+        std::uint64_t post_mesh_revision = 1;
         std::uint64_t workflow_mesh_revision = 0;
         ScriptEngine scripts;
         EditorTabs editor;

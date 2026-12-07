@@ -52,7 +52,7 @@
       "type": "shader.lua",
       "pos": [
         92,
-        310
+        308
       ],
       "params": {
         "script": "scripts/spin.lua"
@@ -162,7 +162,7 @@
         0.30000001192092896,
         1
       ],
-      "text": "Time writes seconds to c0.x. The Lua node runs scripts/spin.lua and writes its vec4 result to c1.",
+      "text": "Time writes seconds to c0.x.\nThe Lua node runs scripts/spin.lua and writes its vec4 result to c1.",
       "z": 0
     }
   ]

@@ -1,6 +1,6 @@
 # 02 Registers
 
-Two pixel shader constants: a tint set by the material graph and a pulse driven by the scenario.
+Two pixel shader constants: a tint set by the Shader graph and a pulse driven by the scenario.
 
 ## Run
 
@@ -19,3 +19,4 @@ The sphere is tinted blue and pulses brighter and dimmer.
 - Change the pulse speed in `scenarios/default.json`.
 
 The register declarations are in `shaders/registers_ps30.hlsl`.
+

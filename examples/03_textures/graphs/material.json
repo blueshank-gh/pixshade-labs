@@ -34,6 +34,7 @@
       ],
       "params": {
         "index": 0,
+        "stage": "ps",
         "texture": "checker"
       }
     },
@@ -46,6 +47,7 @@
       ],
       "params": {
         "index": 1,
+        "stage": "ps",
         "texture": "uv"
       }
     }

@@ -6,17 +6,73 @@
     {
       "id": 1,
       "type": "scene.sphere",
-      "pos": [ 80, 120 ],
-      "params": { "radius": 100.0, "segments": 48, "rings": 24 }
+      "pos": [
+        80,
+        120
+      ],
+      "params": {
+        "radius": 100,
+        "segments": 48,
+        "rings": 24
+      }
     },
     {
       "id": 2,
       "type": "scene.output",
-      "pos": [ 460, 120 ],
-      "params": { "material": "textures", "surface": "object" }
+      "pos": [
+        460,
+        120
+      ],
+      "params": {}
+    },
+    {
+      "id": 3,
+      "type": "scene.object",
+      "pos": [
+        268,
+        120
+      ],
+      "params": {
+        "material": "textures",
+        "surface": "object",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
     }
   ],
   "links": [
-    { "from": { "node": 1, "port": 0 }, "to": { "node": 2, "port": 0 } }
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
   ]
 }

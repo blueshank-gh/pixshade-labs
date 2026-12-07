@@ -58,8 +58,9 @@ namespace psl
             }
         }
         const NodeDef* sphere = node_registry.find("scene.sphere");
+        const NodeDef* object = node_registry.find("scene.object");
         const NodeDef* output = node_registry.find("scene.output");
-        if (!sphere || !output)
+        if (!sphere || !object || !output)
         {
             error = "scene graph nodes are unavailable";
             return false;
@@ -72,13 +73,14 @@ namespace psl
         graph.kind = GraphKind::Scene;
         graph.name = name;
         NodeId sphere_id = graph.add_node(*sphere, Vec2(60.0f, 120.0f));
-        NodeId output_id = graph.add_node(*output, Vec2(440.0f, 120.0f));
-        graph.find_node(output_id)->params.set("surface", Json("object"));
+        NodeId object_id = graph.add_node(*object, Vec2(280.0f, 120.0f));
+        NodeId output_id = graph.add_node(*output, Vec2(520.0f, 120.0f));
+        graph.find_node(object_id)->params.set("surface", Json("object"));
         if (GraphDocument* active = active_shader_document())
         {
-            graph.find_node(output_id)->params.set("material", Json(active->graph.name));
+            graph.find_node(object_id)->params.set("material", Json(active->graph.name));
         }
-        if (!graph.connect(sphere_id, 0, output_id, 0, node_registry, error))
+        if (!graph.connect(sphere_id, 0, object_id, 0, node_registry, error) || !graph.connect(object_id, 0, output_id, 0, node_registry, error))
         {
             return false;
         }
@@ -365,7 +367,7 @@ namespace psl
         {
             for (Node& node : scene_graph.graph.nodes)
             {
-                if (node.type == "scene.output" && node.params.get_string("material") == old_name)
+                if (node.type == "scene.object" && node.params.get_string("material") == old_name)
                 {
                     node.params.set("material", Json(name));
                     scene_graph.dirty = true;
@@ -420,7 +422,7 @@ namespace psl
             {
                 for (Node& node : scene_graph.graph.nodes)
                 {
-                    if (node.type == "scene.output"
+                    if (node.type == "scene.object"
                         && (node.params.get_string("material") == name || node.params.get_string("material") == file_stem(path)))
                     {
                         node.params.set("material", Json(""));
@@ -468,6 +470,8 @@ namespace psl
         scene_result = SceneResult{};
         scene_is_map = false;
         material_result = MaterialResult{};
+        material_results.clear();
+        post_results.clear();
         workflow_scene_dirty = true;
         workflow_mesh_revision = 0;
         active_shader_graph = 0;
@@ -703,7 +707,7 @@ namespace psl
         std::string material;
         for (const Node& node : scene_graph.graph.nodes)
         {
-            if (node.type == "scene.output")
+            if (node.type == "scene.object")
             {
                 material = node.params.get_string("material");
                 break;
@@ -745,12 +749,19 @@ namespace psl
             return false;
         }
         const std::string material = shader_graphs[match].graph.name;
+        bool assigned = false;
         for (Node& node : scene_graph.graph.nodes)
         {
-            if (node.type == "scene.output")
+            if (node.type == "scene.object")
             {
                 node.params.set("material", Json(material));
+                assigned = true;
+                break;
             }
+        }
+        if (!assigned)
+        {
+            return false;
         }
         active_shader_graph = match;
         scene_graph.dirty = true;

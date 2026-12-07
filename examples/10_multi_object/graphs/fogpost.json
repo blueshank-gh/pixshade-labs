@@ -1,0 +1,562 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "fogpost",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        -200,
+        140
+      ],
+      "params": {
+        "name": "Post",
+        "pixel": "fogpost_ps30",
+        "vertex": ""
+      }
+    },
+    {
+      "id": 4,
+      "type": "shader.color",
+      "pos": [
+        -4,
+        72
+      ],
+      "params": {
+        "color": [
+          0.1,
+          0.2,
+          0.42,
+          1
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "shader.register",
+      "pos": [
+        -4,
+        136
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "component": "all"
+      }
+    },
+    {
+      "id": 6,
+      "type": "shader.float",
+      "pos": [
+        204,
+        56
+      ],
+      "params": {
+        "value": 250
+      }
+    },
+    {
+      "id": 7,
+      "type": "shader.register",
+      "pos": [
+        200,
+        136
+      ],
+      "params": {
+        "index": 1,
+        "stage": "ps",
+        "component": "x"
+      }
+    },
+    {
+      "id": 8,
+      "type": "shader.float",
+      "pos": [
+        396,
+        56
+      ],
+      "params": {
+        "value": 750
+      }
+    },
+    {
+      "id": 9,
+      "type": "shader.register",
+      "pos": [
+        396,
+        136
+      ],
+      "params": {
+        "index": 1,
+        "stage": "ps",
+        "component": "y"
+      }
+    },
+    {
+      "id": 10,
+      "type": "shader.float",
+      "pos": [
+        604,
+        56
+      ],
+      "params": {
+        "value": 0.0010000000474974513
+      }
+    },
+    {
+      "id": 11,
+      "type": "shader.register",
+      "pos": [
+        600,
+        136
+      ],
+      "params": {
+        "index": 1,
+        "stage": "ps",
+        "component": "z"
+      }
+    },
+    {
+      "id": 12,
+      "type": "shader.float",
+      "pos": [
+        796,
+        56
+      ],
+      "params": {
+        "value": 1
+      }
+    },
+    {
+      "id": 13,
+      "type": "shader.register",
+      "pos": [
+        796,
+        136
+      ],
+      "params": {
+        "index": 1,
+        "stage": "ps",
+        "component": "w"
+      }
+    },
+    {
+      "id": 14,
+      "type": "shader.float",
+      "pos": [
+        1004,
+        56
+      ],
+      "params": {
+        "value": 0
+      }
+    },
+    {
+      "id": 15,
+      "type": "shader.register",
+      "pos": [
+        1000,
+        136
+      ],
+      "params": {
+        "index": 2,
+        "stage": "ps",
+        "component": "x"
+      }
+    },
+    {
+      "id": 16,
+      "type": "shader.float",
+      "pos": [
+        1196,
+        56
+      ],
+      "params": {
+        "value": 0
+      }
+    },
+    {
+      "id": 17,
+      "type": "shader.register",
+      "pos": [
+        1196,
+        136
+      ],
+      "params": {
+        "index": 2,
+        "stage": "ps",
+        "component": "y"
+      }
+    },
+    {
+      "id": 2,
+      "type": "shader.sampler",
+      "pos": [
+        1372,
+        136
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "texture": "scene"
+      }
+    },
+    {
+      "id": 3,
+      "type": "shader.sampler",
+      "pos": [
+        1548,
+        136
+      ],
+      "params": {
+        "index": 1,
+        "stage": "ps",
+        "texture": "depth"
+      }
+    },
+    {
+      "id": 18,
+      "type": "shader.material_output",
+      "pos": [
+        1720,
+        136
+      ],
+      "params": {}
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 5,
+        "port": 0
+      },
+      "to": {
+        "node": 7,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 6,
+        "port": 0
+      },
+      "to": {
+        "node": 7,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 7,
+        "port": 0
+      },
+      "to": {
+        "node": 9,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 8,
+        "port": 0
+      },
+      "to": {
+        "node": 9,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 9,
+        "port": 0
+      },
+      "to": {
+        "node": 11,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 10,
+        "port": 0
+      },
+      "to": {
+        "node": 11,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 11,
+        "port": 0
+      },
+      "to": {
+        "node": 13,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 12,
+        "port": 0
+      },
+      "to": {
+        "node": 13,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 13,
+        "port": 0
+      },
+      "to": {
+        "node": 15,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 14,
+        "port": 0
+      },
+      "to": {
+        "node": 15,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 15,
+        "port": 0
+      },
+      "to": {
+        "node": 17,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 16,
+        "port": 0
+      },
+      "to": {
+        "node": 17,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 17,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 2,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 18,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 100,
+      "kind": "comment",
+      "pos": [
+        0,
+        -112
+      ],
+      "size": [
+        760,
+        84
+      ],
+      "color": [
+        0.20000000298023224,
+        0.5,
+        0.800000011920929,
+        1
+      ],
+      "text": "Edit the Color and Float nodes here.\nThe Material tab can override a register for quick testing.",
+      "z": 0
+    },
+    {
+      "id": 19,
+      "kind": "comment",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "c0 - color",
+      "z": 0
+    },
+    {
+      "id": 20,
+      "kind": "comment",
+      "pos": [
+        208,
+        -16
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "near",
+      "z": 0
+    },
+    {
+      "id": 21,
+      "kind": "comment",
+      "pos": [
+        400,
+        -16
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "far",
+      "z": 0
+    },
+    {
+      "id": 22,
+      "kind": "comment",
+      "pos": [
+        608,
+        -16
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "density",
+      "z": 0
+    },
+    {
+      "id": 23,
+      "kind": "comment",
+      "pos": [
+        800,
+        -16
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "max density",
+      "z": 0
+    },
+    {
+      "id": 24,
+      "kind": "comment",
+      "pos": [
+        1008,
+        -32
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "mode\n(0 linear, 1 exp, 2 exp2)",
+      "z": 0
+    },
+    {
+      "id": 25,
+      "kind": "comment",
+      "pos": [
+        1200,
+        -16
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "radial",
+      "z": 0
+    }
+  ]
+}

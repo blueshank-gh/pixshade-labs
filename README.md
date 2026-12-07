@@ -60,6 +60,7 @@ Open the folder from the start screen or pass it on the command line.
 | `07_includes_and_profiles` | Includes, macros, and shader profiles |
 | `08_obj_mesh` | OBJ mesh loading |
 | `09_multipass` | Layered passes with scoped bindings |
+| `10_multi_object` | Multiple objects, per-object materials, and a post pass |
 
 ## Command line
 

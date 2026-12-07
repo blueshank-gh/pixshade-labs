@@ -241,6 +241,12 @@ namespace psl
                 return "pass";
             case PortType::Lighting:
                 return "lighting";
+            case PortType::Object:
+                return "object";
+            case PortType::Scene:
+                return "scene";
+            case PortType::Post:
+                return "post";
         }
         return "float";
     }
@@ -266,6 +272,10 @@ namespace psl
         if (from == PortType::Float)
         {
             return to == PortType::Vec2 || to == PortType::Vec3 || to == PortType::Vec4 || to == PortType::Color;
+        }
+        if (from == PortType::Object && to == PortType::Scene)
+        {
+            return true;
         }
         return false;
     }
@@ -358,6 +368,30 @@ namespace psl
         return result;
     }
 
+    Value Value::make_object(std::shared_ptr<SceneDrawItem> value)
+    {
+        Value result;
+        result.type = PortType::Object;
+        result.object = std::move(value);
+        return result;
+    }
+
+    Value Value::make_scene(std::shared_ptr<SceneDrawList> value)
+    {
+        Value result;
+        result.type = PortType::Scene;
+        result.scene = std::move(value);
+        return result;
+    }
+
+    Value Value::make_post(std::shared_ptr<std::vector<std::string>> value)
+    {
+        Value result;
+        result.type = PortType::Post;
+        result.post = std::move(value);
+        return result;
+    }
+
     Value Value::default_for(PortType type)
     {
         Value result;
@@ -365,6 +399,18 @@ namespace psl
         if (type == PortType::Mesh)
         {
             result.mesh = std::make_shared<Mesh>();
+        }
+        else if (type == PortType::Object)
+        {
+            result.object = std::make_shared<SceneDrawItem>();
+        }
+        else if (type == PortType::Scene)
+        {
+            result.scene = std::make_shared<SceneDrawList>();
+        }
+        else if (type == PortType::Post)
+        {
+            result.post = std::make_shared<std::vector<std::string>>();
         }
         return result;
     }

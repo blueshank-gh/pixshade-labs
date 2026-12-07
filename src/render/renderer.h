@@ -71,6 +71,8 @@ namespace psl
         std::array<IDirect3DTexture9*, 16> textures{};
         RenderState state;
         bool screen = false;
+        bool post_process = false;
+        Vec4 post_params{ 1.0f, 12000.0f, 1.0f / 12000.0f, 0.0f };
         const std::array<Int4, 256>* vertex_int_constants = nullptr;
         const std::array<Int4, 224>* pixel_int_constants = nullptr;
         const std::array<Bool4, 256>* vertex_bool_constants = nullptr;
@@ -108,7 +110,15 @@ namespace psl
         bool create(HWND window, int window_width, int window_height, int scene_width, int scene_height, std::string& error);
         void destroy();
 
-        bool begin_scene(const RenderState& state);
+        bool begin_scene(const RenderState& state, bool render_to_source = false);
+        bool begin_depth(float near_plane, float far_plane, std::string& error);
+        void draw_depth(const Mesh& mesh, uint64_t revision, const DrawRequest& request);
+        bool restore_scene_target(std::string& error);
+        bool begin_post(std::string& error);
+        bool begin_post_chain(std::string& error);
+        bool begin_post_stage(std::string& error);
+        void end_post_stage();
+        bool end_post_chain(std::string& error);
         void draw_background(const Vec3& horizon);
         void draw_water_background(double time, float aspect = 0.0f);
         void draw(const Mesh& mesh, uint64_t revision, const DrawRequest& request);
@@ -131,6 +141,26 @@ namespace psl
         IDirect3DTexture9* scene_texture() const
         {
             return scene_texture_.Get();
+        }
+
+        IDirect3DTexture9* scene_source_texture() const
+        {
+            return scene_source_texture_.Get();
+        }
+
+        IDirect3DTexture9* depth_texture() const
+        {
+            return depth_target_texture_.Get();
+        }
+
+        bool post_process_available() const
+        {
+            return scene_source_surface_ && depth_target_surface_ && depth_target_texture_ && post_surface_a_ && post_surface_b_;
+        }
+
+        IDirect3DTexture9* post_input_texture() const
+        {
+            return post_input_texture_;
         }
 
         IDirect3DTexture9* intro_texture() const
@@ -221,6 +251,7 @@ namespace psl
         void end_gpu_frame();
         bool issue_gpu_query(IDirect3DQuery9* query);
         bool create_scene_targets(int width, int height, std::string& error);
+        bool create_post_targets(int width, int height, std::string& error);
         void release_scene_targets();
         void apply_state(const RenderState& state);
         bool upload_mesh(const Mesh& mesh, uint64_t revision);
@@ -242,6 +273,20 @@ namespace psl
         ComPtr<IDirect3DDevice9> device_;
         ComPtr<IDirect3DSurface9> scene_surface_;
         ComPtr<IDirect3DTexture9> scene_texture_;
+        ComPtr<IDirect3DTexture9> scene_source_texture_;
+        ComPtr<IDirect3DSurface9> scene_source_surface_;
+        ComPtr<IDirect3DTexture9> depth_target_texture_;
+        ComPtr<IDirect3DSurface9> depth_target_surface_;
+        ComPtr<IDirect3DSurface9> depth_target_stencil_;
+        ComPtr<IDirect3DTexture9> post_texture_a_;
+        ComPtr<IDirect3DTexture9> post_texture_b_;
+        ComPtr<IDirect3DSurface9> post_surface_a_;
+        ComPtr<IDirect3DSurface9> post_surface_b_;
+        IDirect3DTexture9* post_input_texture_ = nullptr;
+        bool post_target_b_ = false;
+        bool post_chain_active_ = false;
+        Vec4 depth_params_{ 1.0f, 12000.0f, 0.0f, 0.0f };
+        bool scene_to_source_ = false;
         ComPtr<IDirect3DTexture9> intro_texture_;
         ComPtr<IDirect3DSurface9> depth_surface_;
         D3DCAPS9 caps_{};
@@ -265,6 +310,8 @@ namespace psl
         uint32_t uploaded_indices_ = 0;
 
         ComPtr<IDirect3DVertexShader9> screen_shader_;
+        ComPtr<IDirect3DVertexShader9> depth_vertex_shader_;
+        ComPtr<IDirect3DPixelShader9> depth_shader_;
         ComPtr<IDirect3DPixelShader9> background_shader_;
         ComPtr<IDirect3DPixelShader9> water_shader_;
         ComPtr<IDirect3DVertexBuffer9> background_vertex_buffer_;

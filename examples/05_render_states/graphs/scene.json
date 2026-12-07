@@ -6,17 +6,94 @@
     {
       "id": 1,
       "type": "scene.plane",
-      "pos": [ 80, 120 ],
-      "params": { "size": 220.0, "subdivisions": 32 }
+      "pos": [
+        80,
+        120
+      ],
+      "params": {
+        "size": 220,
+        "subdivisions": 32
+      }
     },
     {
       "id": 2,
       "type": "scene.output",
-      "pos": [ 460, 120 ],
-      "params": { "material": "glow", "surface": "object" }
+      "pos": [
+        460,
+        120
+      ],
+      "params": {}
+    },
+    {
+      "id": 3,
+      "type": "scene.object",
+      "pos": [
+        268,
+        120
+      ],
+      "params": {
+        "material": "glow",
+        "surface": "object",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
     }
   ],
   "links": [
-    { "from": { "node": 1, "port": 0 }, "to": { "node": 2, "port": 0 } }
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 100,
+      "kind": "comment",
+      "pos": [
+        80,
+        16
+      ],
+      "size": [
+        420,
+        112
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "The plane is bound to the glow shader.\nThe material uses additive blending with depth test and depth write off, so the radial UV glow adds over the dark background.",
+      "z": 0
+    }
   ]
 }

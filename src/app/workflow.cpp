@@ -23,9 +23,13 @@ namespace psl
         }
         for (const Node& node : scene_graph.graph.nodes)
         {
-            if (node.type == "scene.output")
+            if (node.type == "scene.object")
             {
-                return node.params.get_string("material");
+                const std::string material = node.params.get_string("material");
+                if (!material.empty())
+                {
+                    return material;
+                }
             }
         }
         return {};
@@ -47,8 +51,12 @@ namespace psl
         const std::string material = workflow_material_name();
         if (material.empty())
         {
-            error = "scene output has no shader graph";
-            return false;
+            workflow_preview_material.clear();
+            workflow_enabled = true;
+            workflow_scene_dirty = true;
+            workflow_error.clear();
+            status = "previewing scene";
+            return true;
         }
 
         GraphDocument* document = nullptr;
@@ -133,9 +141,9 @@ namespace psl
                 }
                 return false;
             }
-            if (!scene.valid || !scene.mesh)
+            if (!scene.valid || scene.items.empty())
             {
-                error = "the scene graph produced no mesh";
+                error = "the scene graph produced no objects";
                 return false;
             }
             if (scene.map_scene != scene_is_map)
@@ -157,31 +165,23 @@ namespace psl
             ++workflow_mesh_revision;
         }
 
-        GraphDocument* document = nullptr;
-        for (GraphDocument& candidate : shader_graphs)
+        SurfaceType primary_surface = SurfaceType::Object;
+        SurfaceParams primary_params;
+        if (!scene_result.items.empty())
         {
-            if (candidate.graph.name == workflow_preview_material || file_stem(candidate.path) == workflow_preview_material)
-            {
-                document = &candidate;
-                break;
-            }
-        }
-        if (!document)
-        {
-            error = "shader graph not found: " + workflow_preview_material;
-            return false;
+            primary_surface = scene_result.items.front().surface;
+            primary_params = scene_result.items.front().params;
         }
 
-        SourceState state;
-        Vec3 model_translation = surface_params.model_translation;
-        bool auto_model = surface_params.auto_model_translation;
+        Vec3 model_translation = primary_params.model_translation;
+        bool auto_model = primary_params.auto_model_translation;
         if (auto_model)
         {
-            if (scene_result.surface == SurfaceType::Terrain)
+            if (primary_surface == SurfaceType::Terrain)
             {
-                model_translation = { surface_params.cover, 0.0f, surface_params.depth };
+                model_translation = { primary_params.cover, 0.0f, primary_params.depth };
             }
-            else if (scene_result.surface == SurfaceType::Sky || scene_result.surface == SurfaceType::SkyDome)
+            else if (primary_surface == SurfaceType::Sky || primary_surface == SurfaceType::SkyDome)
             {
                 model_translation = camera.eye;
             }
@@ -190,89 +190,9 @@ namespace psl
                 model_translation = {};
             }
         }
-        state.world = translation(model_translation);
-        state.view = camera.view();
-        state.eye = camera.eye;
-        float aspect = static_cast<float>(scene_width) / static_cast<float>(std::max(scene_height, 1));
-        state.projection = camera.projection(aspect);
-        state.view_projection = state.view * state.projection;
-        state.model_view_projection = state.world * state.view_projection;
-        state.view_model = state.world * state.view;
-        Vec3 sun_direction = surface_params.sun_direction;
-        Vec3 sun_color = surface_params.sun_color;
-        float sun_intensity = surface_params.sun_intensity;
-        Vec3 ambient = surface_params.ambient_color;
-        if (scene_result.lighting)
-        {
-            if (scene_result.lighting->has_sun)
-            {
-                sun_direction = scene_result.lighting->sun_direction;
-                sun_color = scene_result.lighting->sun_color;
-                sun_intensity = scene_result.lighting->sun_intensity;
-            }
-            if (scene_result.lighting->has_ambient)
-            {
-                ambient = scene_result.lighting->ambient_color;
-            }
-        }
-        state.sun_direction = normalize(sun_direction);
-        state.sun_color = sun_color;
-        state.sun_intensity = sun_intensity;
-        state.ambient = ambient;
-
-        MaterialResult material;
-        EvalContext context;
-        context.host = &host;
-        context.material = &material;
-        context.scripts = &scripts;
-        context.project_root = project.root();
-        for (const std::string& root : project.manifest().asset_roots)
-        {
-            context.asset_roots.push_back(project.resolve(root));
-        }
-        std::string evaluate_error;
-        if (!evaluate_graph(document->graph, node_registry, context, evaluate_error, &document->last_values))
-        {
-            error = "material: " + evaluate_error;
-            if (capture_mode)
-            {
-                std::printf("workflow error: %s\n", error.c_str());
-            }
-            return false;
-        }
-        if (!material.valid)
-        {
-            error = "the material graph has no material output";
-            return false;
-        }
-        if (material.passes.empty())
-        {
-            error = "the material graph has no passes";
-            return false;
-        }
-
-        auto copy_unwritten = [](auto& target, const auto& defaults, const auto& written) {
-            for (std::size_t index = 0; index < target.size(); ++index)
-            {
-                const std::uint8_t mask = written[index];
-                if ((mask & 1u) == 0)
-                {
-                    target[index].x = defaults[index].x;
-                }
-                if ((mask & 2u) == 0)
-                {
-                    target[index].y = defaults[index].y;
-                }
-                if ((mask & 4u) == 0)
-                {
-                    target[index].z = defaults[index].z;
-                }
-                if ((mask & 8u) == 0)
-                {
-                    target[index].w = defaults[index].w;
-                }
-            }
-        };
+        const float aspect = static_cast<float>(scene_width) / static_cast<float>(std::max(scene_height, 1));
+        SourceState state = make_source_state(
+            camera, aspect, primary_params, scene_result.lighting ? &*scene_result.lighting : nullptr, translation(model_translation));
 
         auto ensure_file_texture = [&](const std::string& id) {
             if (id.rfind("file:", 0) != 0 || textures.get(id) != nullptr)
@@ -288,92 +208,271 @@ namespace psl
             return true;
         };
 
-        for (MaterialPass& pass : material.passes)
-        {
-            if (pass.pixel.empty())
+        auto finalize_material = [&](MaterialResult& target) -> bool {
+            for (MaterialPass& pass : target.passes)
             {
-                error = "pass \"" + pass.name + "\" selected no pixel shader";
+                if (pass.pixel.empty())
+                {
+                    error = "pass \"" + pass.name + "\" selected no pixel shader";
+                    return false;
+                }
+                ensure_edits(pass.pixel);
+                ensure_edits(pass.vertex);
+                ensure_sampler_defaults(pass.pixel);
+                for (const auto& [index, id] : sampler_choices[pass.pixel])
+                {
+                    if (pass.samplers.find(index) == pass.samplers.end())
+                    {
+                        pass.samplers[index] = id;
+                    }
+                }
+                for (const auto& entry : pass.samplers)
+                {
+                    if (!ensure_file_texture(entry.second))
+                    {
+                        return false;
+                    }
+                }
+                for (const auto& entry : pass.vertex_samplers)
+                {
+                    if (!ensure_file_texture(entry.second))
+                    {
+                        return false;
+                    }
+                }
+
+                auto pixel_defaults = ps_edits[pass.pixel].base;
+                apply_overrides(pixel_defaults, ps_edits[pass.pixel].overrides);
+                copy_unwritten(pass.pixel_registers, pixel_defaults, pass.pixel_written);
+                apply_overrides(pass.pixel_registers, ps_edits[pass.pixel].overrides);
+
+                auto vertex_defaults = vs_edits[pass.vertex].base;
+                fill_vertex_constants(vertex_defaults, state);
+                apply_overrides(vertex_defaults, vs_edits[pass.vertex].overrides);
+                copy_unwritten(pass.vertex_registers, vertex_defaults, pass.vertex_written);
+                apply_overrides(pass.vertex_registers, vs_edits[pass.vertex].overrides);
+            }
+
+            for (MaterialPass& pass : target.passes)
+            {
+                ShaderEntry* pixel = library.find(pass.pixel);
+                if (!pixel)
+                {
+                    error = "pass \"" + pass.name + "\": pixel shader is not in the project: " + pass.pixel;
+                    return false;
+                }
+                if (pixel->stale || (!pixel->compiled && pixel->error.empty()))
+                {
+                    compile_shader(pass.pixel);
+                    pixel = library.find(pass.pixel);
+                }
+                if (!pixel || !pixel->compiled)
+                {
+                    error = "pass \"" + pass.name + "\": pixel shader did not compile: " + pass.pixel;
+                    return false;
+                }
+                if (!pass.vertex.empty())
+                {
+                    ShaderEntry* vertex = library.find(pass.vertex);
+                    if (!vertex)
+                    {
+                        error = "pass \"" + pass.name + "\": vertex shader is not in the project: " + pass.vertex;
+                        return false;
+                    }
+                    if (vertex->stale || (!vertex->compiled && vertex->error.empty()))
+                    {
+                        compile_shader(pass.vertex);
+                        vertex = library.find(pass.vertex);
+                    }
+                    if (!vertex || !vertex->compiled)
+                    {
+                        error = "pass \"" + pass.name + "\": vertex shader did not compile: " + pass.vertex;
+                        return false;
+                    }
+                }
+            }
+            return true;
+        };
+
+        std::vector<std::string> material_names;
+        auto add_material = [&](const std::string& name) {
+            if (name.empty())
+            {
+                return;
+            }
+            if (std::find(material_names.begin(), material_names.end(), name) == material_names.end())
+            {
+                material_names.push_back(name);
+            }
+        };
+
+        for (std::size_t item_index = 0; item_index < scene_result.items.size(); ++item_index)
+        {
+            SceneDrawItem& item = scene_result.items[item_index];
+            if (item.material.empty())
+            {
+                error = "object " + std::to_string(item_index + 1) + " has no shader graph";
                 return false;
             }
-            ensure_edits(pass.pixel);
-            ensure_edits(pass.vertex);
-            ensure_sampler_defaults(pass.pixel);
-            for (const auto& [index, id] : sampler_choices[pass.pixel])
-            {
-                if (pass.samplers.find(index) == pass.samplers.end())
-                {
-                    pass.samplers[index] = id;
-                }
-            }
-            for (const auto& entry : pass.samplers)
-            {
-                if (!ensure_file_texture(entry.second))
-                {
-                    return false;
-                }
-            }
-            for (const auto& entry : pass.vertex_samplers)
-            {
-                if (!ensure_file_texture(entry.second))
-                {
-                    return false;
-                }
-            }
-
-            auto pixel_defaults = ps_edits[pass.pixel].base;
-            apply_overrides(pixel_defaults, ps_edits[pass.pixel].overrides);
-            copy_unwritten(pass.pixel_registers, pixel_defaults, pass.pixel_written);
-
-            auto vertex_defaults = vs_edits[pass.vertex].base;
-            fill_vertex_constants(vertex_defaults, state);
-            apply_overrides(vertex_defaults, vs_edits[pass.vertex].overrides);
-            copy_unwritten(pass.vertex_registers, vertex_defaults, pass.vertex_written);
+            add_material(item.material);
+            item.revision = workflow_mesh_revision * 0x1000ull + static_cast<std::uint64_t>(item_index) + 1ull;
         }
 
-        for (MaterialPass& pass : material.passes)
+        if (material_names.empty())
         {
-            ShaderEntry* pixel = library.find(pass.pixel);
-            if (!pixel)
-            {
-                error = "pass \"" + pass.name + "\": pixel shader is not in the project: " + pass.pixel;
-                return false;
-            }
-            if (pixel->stale || (!pixel->compiled && pixel->error.empty()))
-            {
-                compile_shader(pass.pixel);
-                pixel = library.find(pass.pixel);
-            }
-            if (!pixel || !pixel->compiled)
-            {
-                error = "pass \"" + pass.name + "\": pixel shader did not compile: " + pass.pixel;
-                return false;
-            }
-            if (!pass.vertex.empty())
-            {
-                ShaderEntry* vertex = library.find(pass.vertex);
-                if (!vertex)
-                {
-                    error = "pass \"" + pass.name + "\": vertex shader is not in the project: " + pass.vertex;
-                    return false;
-                }
-                if (vertex->stale || (!vertex->compiled && vertex->error.empty()))
-                {
-                    compile_shader(pass.vertex);
-                    vertex = library.find(pass.vertex);
-                }
-                if (!vertex || !vertex->compiled)
-                {
-                    error = "pass \"" + pass.name + "\": vertex shader did not compile: " + pass.vertex;
-                    return false;
-                }
-            }
+            error = "no shader graph is selected";
+            return false;
         }
 
-        material_result = std::move(material);
+        std::map<std::string, MaterialResult> evaluated;
+        for (const std::string& material_name : material_names)
+        {
+            GraphDocument* document = nullptr;
+            for (GraphDocument& candidate : shader_graphs)
+            {
+                if (candidate.graph.name == material_name || file_stem(candidate.path) == material_name)
+                {
+                    document = &candidate;
+                    break;
+                }
+            }
+            if (!document)
+            {
+                error = "shader graph not found: " + material_name;
+                return false;
+            }
+
+            MaterialResult material;
+            EvalContext context;
+            context.host = &host;
+            context.material = &material;
+            context.scripts = &scripts;
+            context.project_root = project.root();
+            for (const std::string& root : project.manifest().asset_roots)
+            {
+                context.asset_roots.push_back(project.resolve(root));
+            }
+            std::string evaluate_error;
+            if (!evaluate_graph(document->graph, node_registry, context, evaluate_error, &document->last_values))
+            {
+                error = "material " + material_name + ": " + evaluate_error;
+                if (capture_mode)
+                {
+                    std::printf("workflow error: %s\n", error.c_str());
+                }
+                return false;
+            }
+            if (!material.valid)
+            {
+                error = "material " + material_name + " has no material output";
+                return false;
+            }
+            if (material.passes.empty())
+            {
+                error = "material " + material_name + " has no passes";
+                return false;
+            }
+            if (!finalize_material(material))
+            {
+                return false;
+            }
+            evaluated.emplace(material_name, std::move(material));
+        }
+
+        material_results = std::move(evaluated);
+        auto primary = material_results.find(material_names.front());
+        if (primary == material_results.end())
+        {
+            error = "primary material evaluation failed";
+            return false;
+        }
+        material_result = primary->second;
+
+        post_results.clear();
+
+        std::vector<std::string> post_names = scene_result.post_stages;
+
+        for (const std::string& post_name : post_names)
+        {
+            GraphDocument* post_document = nullptr;
+            for (GraphDocument& candidate : shader_graphs)
+            {
+                if (candidate.graph.name == post_name || file_stem(candidate.path) == post_name)
+                {
+                    post_document = &candidate;
+                    break;
+                }
+            }
+            if (!post_document)
+            {
+                error = "post shader graph not found: " + post_name;
+                return false;
+            }
+
+            MaterialResult post;
+            EvalContext post_context;
+            post_context.host = &host;
+            post_context.material = &post;
+            post_context.scripts = &scripts;
+            post_context.project_root = project.root();
+            for (const std::string& root : project.manifest().asset_roots)
+            {
+                post_context.asset_roots.push_back(project.resolve(root));
+            }
+            std::string post_evaluate_error;
+            if (!evaluate_graph(post_document->graph, node_registry, post_context, post_evaluate_error, &post_document->last_values))
+            {
+                error = "post shader " + post_name + ": " + post_evaluate_error;
+                if (capture_mode)
+                {
+                    std::printf("workflow error: %s\n", error.c_str());
+                }
+                return false;
+            }
+            if (!post.valid)
+            {
+                error = "the post shader graph " + post_name + " has no material output";
+                return false;
+            }
+            if (post.passes.empty())
+            {
+                error = "the post shader graph " + post_name + " has no passes";
+                return false;
+            }
+
+            bool post_compatible = true;
+            for (const MaterialPass& pass : post.passes)
+            {
+                if (!pass.vertex.empty())
+                {
+                    post_compatible = false;
+                    break;
+                }
+            }
+            if (!post_compatible)
+            {
+                status = "post shader " + post_name + " must use the built-in screen vertex shader";
+                if (capture_mode)
+                {
+                    std::printf("workflow warning: %s\n", status.c_str());
+                }
+                continue;
+            }
+            if (!finalize_material(post))
+            {
+                return false;
+            }
+            post_results.push_back(std::move(post));
+        }
+
         workflow_error.clear();
         if (capture_mode)
         {
             std::printf("workflow material: %zu passes\n", material_result.passes.size());
+            if (!post_results.empty())
+            {
+                std::printf("workflow post stages: %zu\n", post_results.size());
+            }
         }
         return true;
     }

@@ -48,6 +48,9 @@ namespace psl
         String,
         Pass,
         Lighting,
+        Object,
+        Scene,
+        Post,
     };
 
     const char* port_type_name(PortType type);
@@ -73,6 +76,18 @@ namespace psl
         std::vector<MaterialPass> passes;
     };
 
+    struct SceneDrawItem
+    {
+        std::shared_ptr<Mesh> mesh;
+        std::string material;
+        SurfaceType surface = SurfaceType::Object;
+        SurfaceParams params;
+        Mat4 world = Mat4::identity();
+        std::uint64_t revision = 0;
+    };
+
+    using SceneDrawList = std::vector<SceneDrawItem>;
+
     struct SceneLighting
     {
         bool has_sun = false;
@@ -97,6 +112,9 @@ namespace psl
         std::shared_ptr<Mesh> mesh;
         std::shared_ptr<MaterialPassList> pass;
         std::shared_ptr<SceneLighting> lighting;
+        std::shared_ptr<SceneDrawItem> object;
+        std::shared_ptr<SceneDrawList> scene;
+        std::shared_ptr<std::vector<std::string>> post;
 
         static Value make_float(float value);
         static Value make_int(int value);
@@ -109,6 +127,9 @@ namespace psl
         static Value make_mesh(std::shared_ptr<Mesh> value);
         static Value make_pass(std::shared_ptr<MaterialPassList> value);
         static Value make_lighting(std::shared_ptr<SceneLighting> value);
+        static Value make_object(std::shared_ptr<SceneDrawItem> value);
+        static Value make_scene(std::shared_ptr<SceneDrawList> value);
+        static Value make_post(std::shared_ptr<std::vector<std::string>> value);
         static Value default_for(PortType type);
     };
 
@@ -257,10 +278,8 @@ namespace psl
 
     struct SceneResult
     {
-        std::shared_ptr<Mesh> mesh;
-        SurfaceType surface = SurfaceType::Terrain;
-        SurfaceParams params;
-        std::string material;
+        std::vector<SceneDrawItem> items;
+        std::vector<std::string> post_stages;
         std::optional<SceneLighting> lighting;
         Vec3 map_center;
         float map_radius = 0.0f;

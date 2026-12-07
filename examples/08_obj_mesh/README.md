@@ -18,4 +18,5 @@ A lit cube with a UV grid appears.
 - Point `path` at another OBJ under `assets/`.
 - Add a `scene.transform` between the mesh and output to rotate the cube.
 
-The mesh and material graphs are in `graphs/`.
+The mesh and Shader graphs are in `graphs/`.
+

@@ -28,6 +28,8 @@ namespace psl
             float fog_end = 8000.0f;
         };
 
+        SourceState make_source_state(
+            const Camera& camera, float aspect, const SurfaceParams& params, const SceneLighting* lighting, const Mat4& world);
         void zero_range(std::array<Vec4, 256>& registers, int begin, int end);
         void set_matrix(std::array<Vec4, 256>& registers, int base, const Mat4& matrix);
         void fill_vertex_constants(std::array<Vec4, 256>& registers, const SourceState& state);
@@ -39,6 +41,56 @@ namespace psl
                 if (index >= 0 && index < static_cast<int>(registers.size()))
                 {
                     registers[index] = value;
+                }
+            }
+        }
+
+        template<size_t N, size_t M>
+        void copy_unwritten(std::array<Vec4, M>& target, const std::array<Vec4, N>& defaults, const std::array<std::uint8_t, M>& written)
+        {
+            for (std::size_t index = 0; index < target.size(); ++index)
+            {
+                const std::uint8_t mask = written[index];
+                if ((mask & 1u) == 0)
+                {
+                    target[index].x = defaults[index].x;
+                }
+                if ((mask & 2u) == 0)
+                {
+                    target[index].y = defaults[index].y;
+                }
+                if ((mask & 4u) == 0)
+                {
+                    target[index].z = defaults[index].z;
+                }
+                if ((mask & 8u) == 0)
+                {
+                    target[index].w = defaults[index].w;
+                }
+            }
+        }
+
+        template<size_t N, size_t M>
+        void copy_written(std::array<Vec4, M>& target, const std::array<Vec4, N>& source, const std::array<std::uint8_t, M>& written)
+        {
+            for (std::size_t index = 0; index < target.size(); ++index)
+            {
+                const std::uint8_t mask = written[index];
+                if ((mask & 1u) != 0)
+                {
+                    target[index].x = source[index].x;
+                }
+                if ((mask & 2u) != 0)
+                {
+                    target[index].y = source[index].y;
+                }
+                if ((mask & 4u) != 0)
+                {
+                    target[index].z = source[index].z;
+                }
+                if ((mask & 8u) != 0)
+                {
+                    target[index].w = source[index].w;
                 }
             }
         }

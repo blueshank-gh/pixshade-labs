@@ -377,7 +377,12 @@ namespace psl
                     }
                     else
                     {
-                        mark_state_if(ImGui::DragFloat4("##value", &edit.base[index].x, 0.002f, -FLT_MAX, FLT_MAX, "%.5g"), app);
+                        Vec4 value = overridden ? override_it->second : edit.base[index];
+                        if (ImGui::DragFloat4("##value", &value.x, 0.002f, -FLT_MAX, FLT_MAX, "%.5g"))
+                        {
+                            edit.overrides[index] = value;
+                            app.mark_state_dirty();
+                        }
                     }
 
                     ImGui::TableSetColumnIndex(2);
@@ -387,7 +392,7 @@ namespace psl
                     }
                     else
                     {
-                        ImGui::TextDisabled("user");
+                        ImGui::TextUnformatted(overridden ? "override" : "user");
                     }
 
                     ImGui::TableSetColumnIndex(3);
@@ -412,10 +417,21 @@ namespace psl
                     }
                     else
                     {
-                        if (ImGui::SmallButton("zero"))
+                        if (overridden)
                         {
-                            edit.base[index] = Vec4();
-                            app.mark_state_dirty();
+                            if (ImGui::SmallButton("reset"))
+                            {
+                                edit.overrides.erase(index);
+                                app.mark_state_dirty();
+                            }
+                        }
+                        else
+                        {
+                            if (ImGui::SmallButton("override"))
+                            {
+                                edit.overrides[index] = edit.base[index];
+                                app.mark_state_dirty();
+                            }
                         }
                     }
                     ImGui::PopID();
@@ -670,7 +686,11 @@ namespace psl
             }
 
             ImGui::Separator();
-            const Mesh* display_mesh = app.workflow_enabled && app.scene_result.valid ? app.scene_result.mesh.get() : &app.mesh;
+            const Mesh* display_mesh = &app.mesh;
+            if (app.workflow_enabled && app.scene_result.valid && !app.scene_result.items.empty())
+            {
+                display_mesh = app.scene_result.items.front().mesh.get();
+            }
             if (display_mesh)
             {
                 ImGui::Text("Mesh: %zu vertices, %zu triangles", display_mesh->vertices.size(), display_mesh->indices.size() / 3);

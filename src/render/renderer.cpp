@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <d3dcompiler.h>
 
@@ -39,6 +40,40 @@ VS_OUTPUT main(const VS_INPUT input)
     output.pos = input.pos;
     output.uv = input.uv;
     return output;
+}
+)";
+
+        const char* kDepthVertexShaderSource = R"(
+struct VS_INPUT
+{
+    float4 pos : POSITION;
+};
+
+struct VS_OUTPUT
+{
+    float4 pos : POSITION;
+    float depth : TEXCOORD0;
+};
+
+float4x4 cModelViewProj : register(c4);
+
+VS_OUTPUT main(const VS_INPUT input)
+{
+    VS_OUTPUT output;
+    float4 clip = mul(float4(input.pos.xyz, 1.0f), cModelViewProj);
+    output.pos = clip;
+    output.depth = clip.w;
+    return output;
+}
+)";
+
+        const char* kDepthShaderSource = R"(
+float4 DEPTH_PARAMS : register(c0);
+
+float4 main(float view_depth : TEXCOORD0) : COLOR
+{
+    float normalized_depth = saturate(view_depth / max(DEPTH_PARAMS.y, 0.0001f));
+    return float4(normalized_depth, normalized_depth, normalized_depth, 1.0f);
 }
 )";
 
@@ -624,11 +659,141 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
         scene_surface_.Reset();
         scene_texture_.Reset();
         depth_surface_.Reset();
+        scene_to_source_ = false;
         scene_width_ = width;
         scene_height_ = height;
         scene_texture_ = std::move(texture);
         scene_surface_ = std::move(surface);
         depth_surface_ = std::move(depth);
+
+        std::string post_error;
+        if (!create_post_targets(width, height, post_error))
+        {
+            std::printf("post targets unavailable: %s\n", post_error.c_str());
+        }
+        return true;
+    }
+
+    bool Renderer::create_post_targets(int width, int height, std::string& error)
+    {
+        scene_source_texture_.Reset();
+        scene_source_surface_.Reset();
+        depth_target_texture_.Reset();
+        depth_target_surface_.Reset();
+        depth_target_stencil_.Reset();
+        post_texture_a_.Reset();
+        post_texture_b_.Reset();
+        post_surface_a_.Reset();
+        post_surface_b_.Reset();
+        post_input_texture_ = nullptr;
+        post_target_b_ = false;
+        post_chain_active_ = false;
+
+        if (!device_)
+        {
+            error = "no device";
+            return false;
+        }
+
+        ComPtr<IDirect3DTexture9> source_texture;
+        HRESULT result = device_->CreateTexture(
+            static_cast<UINT>(width), static_cast<UINT>(height), 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &source_texture,
+            nullptr);
+        if (FAILED(result))
+        {
+            error = "post source texture creation failed " + hresult_text(result);
+            return false;
+        }
+
+        ComPtr<IDirect3DSurface9> source_surface;
+        result = source_texture->GetSurfaceLevel(0, &source_surface);
+        if (FAILED(result))
+        {
+            error = "post source surface retrieval failed " + hresult_text(result);
+            return false;
+        }
+
+        auto create_color_target = [&](ComPtr<IDirect3DTexture9>& texture, ComPtr<IDirect3DSurface9>& surface, const char* label) -> bool {
+            HRESULT created = device_->CreateTexture(
+                static_cast<UINT>(width), static_cast<UINT>(height), 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture, nullptr);
+            if (FAILED(created))
+            {
+                error = std::string(label) + " texture creation failed " + hresult_text(created);
+                return false;
+            }
+            created = texture->GetSurfaceLevel(0, &surface);
+            if (FAILED(created))
+            {
+                error = std::string(label) + " surface retrieval failed " + hresult_text(created);
+                return false;
+            }
+            return true;
+        };
+
+        ComPtr<IDirect3DTexture9> post_a_texture;
+        ComPtr<IDirect3DTexture9> post_b_texture;
+        ComPtr<IDirect3DSurface9> post_a_surface;
+        ComPtr<IDirect3DSurface9> post_b_surface;
+        if (!create_color_target(post_a_texture, post_a_surface, "post A") || !create_color_target(post_b_texture, post_b_surface, "post B"))
+        {
+            return false;
+        }
+
+        const D3DFORMAT depth_candidates[] = { D3DFMT_R32F, D3DFMT_R16F, D3DFMT_A32B32G32R32F, D3DFMT_A8R8G8B8 };
+        ComPtr<IDirect3DTexture9> depth_texture;
+        HRESULT depth_result = E_FAIL;
+        for (D3DFORMAT candidate : depth_candidates)
+        {
+            depth_result = device_->CreateTexture(
+                static_cast<UINT>(width), static_cast<UINT>(height), 1, D3DUSAGE_RENDERTARGET, candidate, D3DPOOL_DEFAULT, &depth_texture, nullptr);
+            if (SUCCEEDED(depth_result))
+            {
+                break;
+            }
+            depth_texture.Reset();
+        }
+        if (!depth_texture)
+        {
+            error = "depth texture creation failed " + hresult_text(depth_result);
+            return false;
+        }
+
+        ComPtr<IDirect3DSurface9> depth_surface;
+        result = depth_texture->GetSurfaceLevel(0, &depth_surface);
+        if (FAILED(result))
+        {
+            error = "depth texture surface retrieval failed " + hresult_text(result);
+            return false;
+        }
+
+        ComPtr<IDirect3DSurface9> stencil;
+        HRESULT stencil_result = E_FAIL;
+        const D3DFORMAT stencil_candidates[] = { D3DFMT_D24S8, D3DFMT_D16 };
+        for (D3DFORMAT candidate : stencil_candidates)
+        {
+            stencil_result = device_->CreateDepthStencilSurface(
+                static_cast<UINT>(width), static_cast<UINT>(height), candidate, D3DMULTISAMPLE_NONE, 0, TRUE, &stencil, nullptr);
+            if (SUCCEEDED(stencil_result))
+            {
+                break;
+            }
+            stencil.Reset();
+        }
+        if (!stencil)
+        {
+            error = "depth pass stencil creation failed " + hresult_text(stencil_result);
+            return false;
+        }
+
+        scene_source_texture_ = std::move(source_texture);
+        scene_source_surface_ = std::move(source_surface);
+        depth_target_texture_ = std::move(depth_texture);
+        depth_target_surface_ = std::move(depth_surface);
+        depth_target_stencil_ = std::move(stencil);
+        post_texture_a_ = std::move(post_a_texture);
+        post_texture_b_ = std::move(post_b_texture);
+        post_surface_a_ = std::move(post_a_surface);
+        post_surface_b_ = std::move(post_b_surface);
         return true;
     }
 
@@ -673,7 +838,20 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
         intro_texture_.Reset();
         scene_surface_.Reset();
         scene_texture_.Reset();
+        scene_source_texture_.Reset();
+        scene_source_surface_.Reset();
+        depth_target_texture_.Reset();
+        depth_target_surface_.Reset();
+        depth_target_stencil_.Reset();
+        post_texture_a_.Reset();
+        post_texture_b_.Reset();
+        post_surface_a_.Reset();
+        post_surface_b_.Reset();
+        post_input_texture_ = nullptr;
+        post_target_b_ = false;
+        post_chain_active_ = false;
         depth_surface_.Reset();
+        scene_to_source_ = false;
     }
 
     bool Renderer::create_screen_shader(std::string& error)
@@ -700,6 +878,55 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
         if (FAILED(result))
         {
             error = "built-in screen vertex shader creation failed " + hresult_text(result);
+            return false;
+        }
+
+        bytecode.Reset();
+        errors.Reset();
+        result = D3DCompile(
+            kDepthVertexShaderSource, std::strlen(kDepthVertexShaderSource), "psl_depth_vs", nullptr, nullptr, "main", "vs_3_0", flags, 0, &bytecode,
+            &errors);
+        if (FAILED(result) || !bytecode)
+        {
+            if (errors)
+            {
+                error.assign(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize());
+            }
+            else
+            {
+                error = "built-in depth vertex shader compile failed " + hresult_text(result);
+            }
+            return false;
+        }
+
+        result = device_->CreateVertexShader(reinterpret_cast<const DWORD*>(bytecode->GetBufferPointer()), &depth_vertex_shader_);
+        if (FAILED(result))
+        {
+            error = "built-in depth vertex shader creation failed " + hresult_text(result);
+            return false;
+        }
+
+        bytecode.Reset();
+        errors.Reset();
+        result = D3DCompile(
+            kDepthShaderSource, std::strlen(kDepthShaderSource), "psl_depth_ps", nullptr, nullptr, "main", "ps_3_0", flags, 0, &bytecode, &errors);
+        if (FAILED(result) || !bytecode)
+        {
+            if (errors)
+            {
+                error.assign(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize());
+            }
+            else
+            {
+                error = "built-in depth pixel shader compile failed " + hresult_text(result);
+            }
+            return false;
+        }
+
+        result = device_->CreatePixelShader(reinterpret_cast<const DWORD*>(bytecode->GetBufferPointer()), &depth_shader_);
+        if (FAILED(result))
+        {
+            error = "built-in depth pixel shader creation failed " + hresult_text(result);
             return false;
         }
         return true;
@@ -880,6 +1107,8 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
         release_gpu_queries();
         release_scene_targets();
         screen_shader_.Reset();
+        depth_vertex_shader_.Reset();
+        depth_shader_.Reset();
         background_shader_.Reset();
         water_shader_.Reset();
         background_vertex_buffer_.Reset();
@@ -916,7 +1145,7 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
         ++frame_counters_.shader_switches;
     }
 
-    bool Renderer::begin_scene(const RenderState& state)
+    bool Renderer::begin_scene(const RenderState& state, bool render_to_source)
     {
         if (!device_ || device_lost_)
         {
@@ -927,6 +1156,8 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
             device_lost_ = true;
             return false;
         }
+        scene_to_source_ = render_to_source && scene_source_surface_ != nullptr;
+        IDirect3DSurface9* target_surface = scene_to_source_ ? scene_source_surface_.Get() : scene_surface_.Get();
         HRESULT result = device_->BeginScene();
         if (FAILED(result))
         {
@@ -945,7 +1176,7 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
         viewport.MinZ = 0.0f;
         viewport.MaxZ = 1.0f;
 
-        result = device_->SetRenderTarget(0, scene_surface_.Get());
+        result = device_->SetRenderTarget(0, target_surface);
         if (SUCCEEDED(result))
         {
             result = device_->SetDepthStencilSurface(depth_surface_.Get());
@@ -977,6 +1208,290 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
         set_render_state(D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE);
         set_render_state(D3DRS_DITHERENABLE, FALSE);
         begin_gpu_scene();
+        return true;
+    }
+
+    bool Renderer::begin_depth(float near_plane, float far_plane, std::string& error)
+    {
+        if (!device_ || device_lost_)
+        {
+            error = "no device";
+            return false;
+        }
+        if (!depth_target_surface_ || !depth_target_stencil_)
+        {
+            error = "post-process depth target is not available";
+            return false;
+        }
+
+        D3DVIEWPORT9 viewport{};
+        viewport.Width = static_cast<DWORD>(scene_width_);
+        viewport.Height = static_cast<DWORD>(scene_height_);
+        viewport.MaxZ = 1.0f;
+
+        HRESULT result = device_->SetRenderTarget(0, depth_target_surface_.Get());
+        if (SUCCEEDED(result))
+        {
+            result = device_->SetDepthStencilSurface(depth_target_stencil_.Get());
+        }
+        if (SUCCEEDED(result))
+        {
+            result = device_->SetViewport(&viewport);
+        }
+        if (SUCCEEDED(result))
+        {
+            result = device_->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, D3DCOLOR_COLORVALUE(1.0f, 1.0f, 1.0f, 1.0f), 1.0f, 0);
+        }
+        if (FAILED(result))
+        {
+            error = "depth pass setup failed " + hresult_text(result);
+            if (device_lost_result(result))
+            {
+                device_lost_ = true;
+            }
+            return false;
+        }
+
+        const float near_value = std::max(near_plane, 0.0001f);
+        depth_params_ = Vec4(near_value, std::max(far_plane, near_value + 0.0001f), 0.0f, 0.0f);
+        return true;
+    }
+
+    void Renderer::draw_depth(const Mesh& mesh, uint64_t revision, const DrawRequest& request)
+    {
+        if (!device_ || device_lost_ || !depth_shader_ || !depth_vertex_shader_)
+        {
+            return;
+        }
+        if (!upload_mesh(mesh, revision))
+        {
+            return;
+        }
+
+        RenderState state = request.state;
+        state.blend = BlendMode::Opaque;
+        state.depth_test = true;
+        state.depth_write = true;
+        state.wireframe = false;
+        apply_state(state);
+
+        set_vertex_shader(depth_vertex_shader_.Get());
+        set_pixel_shader(depth_shader_.Get());
+
+        if (request.vertex_constants)
+        {
+            UINT count = std::min<UINT>(caps_.MaxVertexShaderConst, 256);
+            if (count > 0)
+            {
+                device_->SetVertexShaderConstantF(0, reinterpret_cast<const float*>(request.vertex_constants->data()), count);
+                frame_counters_.constant_bytes += count * 16;
+            }
+        }
+
+        device_->SetPixelShaderConstantF(0, reinterpret_cast<const float*>(&depth_params_), 1);
+        frame_counters_.constant_bytes += static_cast<std::uint32_t>(sizeof(depth_params_));
+
+        device_->SetVertexDeclaration(vertex_declaration_.Get());
+        device_->SetStreamSource(0, vertex_buffer_.Get(), 0, sizeof(MeshVertex));
+        device_->SetIndices(index_buffer_.Get());
+        device_->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0, uploaded_vertices_, 0, uploaded_indices_ / 3);
+        ++frame_counters_.draw_calls;
+        frame_counters_.triangles += uploaded_indices_ / 3;
+    }
+
+    bool Renderer::restore_scene_target(std::string& error)
+    {
+        if (!device_ || device_lost_ || !scene_surface_ || !depth_surface_)
+        {
+            error = "scene target is not available";
+            return false;
+        }
+
+        IDirect3DSurface9* target_surface = scene_to_source_ ? scene_source_surface_.Get() : scene_surface_.Get();
+        D3DVIEWPORT9 viewport{};
+        viewport.Width = static_cast<DWORD>(scene_width_);
+        viewport.Height = static_cast<DWORD>(scene_height_);
+        viewport.MaxZ = 1.0f;
+
+        HRESULT result = device_->SetRenderTarget(0, target_surface);
+        if (SUCCEEDED(result))
+        {
+            result = device_->SetDepthStencilSurface(depth_surface_.Get());
+        }
+        if (SUCCEEDED(result))
+        {
+            result = device_->SetViewport(&viewport);
+        }
+        if (FAILED(result))
+        {
+            error = "scene target restore failed " + hresult_text(result);
+            if (device_lost_result(result))
+            {
+                device_lost_ = true;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    bool Renderer::begin_post(std::string& error)
+    {
+        if (!device_ || device_lost_)
+        {
+            error = "no device";
+            return false;
+        }
+        if (!scene_to_source_ || !scene_source_texture_ || !scene_surface_)
+        {
+            error = "no scene source texture is available for post processing";
+            return false;
+        }
+
+        D3DVIEWPORT9 viewport{};
+        viewport.Width = static_cast<DWORD>(scene_width_);
+        viewport.Height = static_cast<DWORD>(scene_height_);
+        viewport.MaxZ = 1.0f;
+
+        HRESULT result = device_->SetRenderTarget(0, scene_surface_.Get());
+        if (SUCCEEDED(result))
+        {
+            result = device_->SetDepthStencilSurface(nullptr);
+        }
+        if (SUCCEEDED(result))
+        {
+            result = device_->SetViewport(&viewport);
+        }
+        if (FAILED(result))
+        {
+            error = "post target setup failed " + hresult_text(result);
+            if (device_lost_result(result))
+            {
+                device_lost_ = true;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    bool Renderer::begin_post_chain(std::string& error)
+    {
+        if (!device_ || device_lost_)
+        {
+            error = "no device";
+            return false;
+        }
+        if (!scene_to_source_ || !scene_source_texture_ || !post_surface_a_ || !post_surface_b_)
+        {
+            error = "post chain targets are not available";
+            return false;
+        }
+
+        post_input_texture_ = scene_source_texture_.Get();
+        post_target_b_ = false;
+        post_chain_active_ = true;
+        return true;
+    }
+
+    bool Renderer::begin_post_stage(std::string& error)
+    {
+        if (!device_ || device_lost_)
+        {
+            error = "no device";
+            return false;
+        }
+        if (!post_chain_active_ || !post_surface_a_ || !post_surface_b_)
+        {
+            error = "post chain is not active";
+            return false;
+        }
+
+        IDirect3DSurface9* target = post_target_b_ ? post_surface_b_.Get() : post_surface_a_.Get();
+        D3DVIEWPORT9 viewport{};
+        viewport.Width = static_cast<DWORD>(scene_width_);
+        viewport.Height = static_cast<DWORD>(scene_height_);
+        viewport.MaxZ = 1.0f;
+
+        HRESULT result = device_->SetRenderTarget(0, target);
+        if (SUCCEEDED(result))
+        {
+            result = device_->SetDepthStencilSurface(nullptr);
+        }
+        if (SUCCEEDED(result))
+        {
+            result = device_->SetViewport(&viewport);
+        }
+        if (FAILED(result))
+        {
+            error = "post stage setup failed " + hresult_text(result);
+            if (device_lost_result(result))
+            {
+                device_lost_ = true;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    void Renderer::end_post_stage()
+    {
+        if (!post_chain_active_)
+        {
+            return;
+        }
+        post_input_texture_ = post_target_b_ ? post_texture_b_.Get() : post_texture_a_.Get();
+        post_target_b_ = !post_target_b_;
+    }
+
+    bool Renderer::end_post_chain(std::string& error)
+    {
+        if (!device_ || device_lost_)
+        {
+            error = "no device";
+            return false;
+        }
+        if (!post_chain_active_ || !scene_surface_ || !post_input_texture_)
+        {
+            error = "post chain is not active";
+            return false;
+        }
+
+        ComPtr<IDirect3DSurface9> source_surface;
+        HRESULT result = post_input_texture_->GetSurfaceLevel(0, &source_surface);
+        if (FAILED(result))
+        {
+            error = "post chain source surface retrieval failed " + hresult_text(result);
+            return false;
+        }
+
+        device_->SetRenderTarget(0, nullptr);
+        device_->SetDepthStencilSurface(nullptr);
+        result = device_->StretchRect(source_surface.Get(), nullptr, scene_surface_.Get(), nullptr, D3DTEXF_NONE);
+        if (FAILED(result))
+        {
+            error = "post chain copy failed " + hresult_text(result);
+            if (device_lost_result(result))
+            {
+                device_lost_ = true;
+            }
+            return false;
+        }
+
+        D3DVIEWPORT9 viewport{};
+        viewport.Width = static_cast<DWORD>(scene_width_);
+        viewport.Height = static_cast<DWORD>(scene_height_);
+        viewport.MaxZ = 1.0f;
+        result = device_->SetRenderTarget(0, scene_surface_.Get());
+        if (SUCCEEDED(result))
+        {
+            result = device_->SetViewport(&viewport);
+        }
+        post_input_texture_ = nullptr;
+        post_chain_active_ = false;
+        if (FAILED(result))
+        {
+            error = "post chain final target restore failed " + hresult_text(result);
+            return false;
+        }
         return true;
     }
 
@@ -1194,6 +1709,12 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
             }
             device_->SetPixelShaderConstantB(0, values.data(), 16);
             frame_counters_.constant_bytes += 16 * 4;
+        }
+
+        if (request.post_process)
+        {
+            device_->SetPixelShaderConstantF(223, reinterpret_cast<const float*>(&request.post_params), 1);
+            frame_counters_.constant_bytes += static_cast<std::uint32_t>(sizeof(request.post_params));
         }
 
         device_->SetVertexDeclaration(vertex_declaration_.Get());

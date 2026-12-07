@@ -694,18 +694,128 @@ namespace psl
             }
             {
                 NodeDef def;
+                def.type = "scene.object";
+                def.label = "Object";
+                def.category = "Scene";
+                def.kind = GraphKind::Scene;
+                def.inputs = { { "Mesh", PortType::Mesh } };
+                def.outputs = { { "Object", PortType::Object } };
+                def.params = {
+                    string_param("material", "Shader graph", ""),
+                    enum_param("surface", "Surface", "object", { "object", "terrain", "sky", "skydome", "scenario" }),
+                    vec3_param("translation", "Translation", Vec3(0.0f, 0.0f, 0.0f)),
+                    vec3_param("rotation", "Rotation", Vec3(0.0f, 0.0f, 0.0f)),
+                    vec3_param("scale", "Scale", Vec3(1.0f, 1.0f, 1.0f)),
+                };
+                def.evaluate = [](const Node& node, const std::vector<Value>& inputs, EvalContext& context, std::vector<Value>& outputs,
+                                  std::string& error) {
+                    if (!require_inputs(node, inputs, 1, error) || !require_outputs(node, outputs, 1, error))
+                    {
+                        return false;
+                    }
+                    if (!inputs[0].mesh)
+                    {
+                        error = "object has no mesh";
+                        return false;
+                    }
+                    auto item = std::make_shared<SceneDrawItem>();
+                    item->mesh = inputs[0].mesh;
+                    item->material = param_string(node.params, "material");
+                    std::string surface_name = lowercase(param_string(node.params, "surface", "object"));
+                    if (surface_name == "scenario" && context.host)
+                    {
+                        item->surface = context.host->scenario_surface;
+                    }
+                    else
+                    {
+                        item->surface = surface_from_name(surface_name);
+                    }
+                    item->params = SurfaceParams{};
+                    item->params.auto_model_translation = false;
+                    const Vec3 translation_values = param_vec3(node.params, "translation", Vec3(0.0f, 0.0f, 0.0f));
+                    const Vec3 rotation_values = param_vec3(node.params, "rotation", Vec3(0.0f, 0.0f, 0.0f));
+                    const Vec3 scale_values = param_vec3(node.params, "scale", Vec3(1.0f, 1.0f, 1.0f));
+                    item->world = scaling(scale_values) * rotation_euler(rotation_values) * translation(translation_values);
+                    outputs[0] = Value::make_object(std::move(item));
+                    return true;
+                };
+                registry.add(std::move(def));
+            }
+            {
+                NodeDef def;
+                def.type = "scene.group";
+                def.label = "Group";
+                def.category = "Scene";
+                def.kind = GraphKind::Scene;
+                def.inputs = {
+                    { "Object 1", PortType::Object }, { "Object 2", PortType::Object }, { "Object 3", PortType::Object },
+                    { "Object 4", PortType::Object }, { "Object 5", PortType::Object }, { "Object 6", PortType::Object },
+                    { "Object 7", PortType::Object }, { "Object 8", PortType::Object },
+                };
+                def.outputs = { { "Scene", PortType::Scene } };
+                def.evaluate = [](const Node& node, const std::vector<Value>& inputs, EvalContext&, std::vector<Value>& outputs, std::string& error) {
+                    if (!require_outputs(node, outputs, 1, error))
+                    {
+                        return false;
+                    }
+                    auto scene = std::make_shared<SceneDrawList>();
+                    for (const Value& input : inputs)
+                    {
+                        if (input.object && input.object->mesh)
+                        {
+                            scene->push_back(*input.object);
+                        }
+                    }
+                    if (scene->empty())
+                    {
+                        error = "group has no objects";
+                        return false;
+                    }
+                    outputs[0] = Value::make_scene(std::move(scene));
+                    return true;
+                };
+                registry.add(std::move(def));
+            }
+            {
+                NodeDef def;
+                def.type = "post.stage";
+                def.label = "Post Stage";
+                def.category = "Post";
+                def.kind = GraphKind::Scene;
+                def.inputs = { { "Post", PortType::Post } };
+                def.outputs = { { "Post", PortType::Post } };
+                def.params = { string_param("shader", "Post shader", "") };
+                def.evaluate = [](const Node& node, const std::vector<Value>& inputs, EvalContext&, std::vector<Value>& outputs, std::string& error) {
+                    if (!require_outputs(node, outputs, 1, error))
+                    {
+                        return false;
+                    }
+                    auto chain = std::make_shared<std::vector<std::string>>();
+                    if (!inputs.empty() && inputs[0].post)
+                    {
+                        *chain = *inputs[0].post;
+                    }
+                    const std::string shader = param_string(node.params, "shader");
+                    if (!shader.empty())
+                    {
+                        chain->push_back(shader);
+                    }
+                    outputs[0] = Value::make_post(std::move(chain));
+                    return true;
+                };
+                registry.add(std::move(def));
+            }
+            {
+                NodeDef def;
                 def.type = "scene.output";
                 def.label = "Scene Output";
                 def.category = "Output";
                 def.kind = GraphKind::Scene;
                 def.inputs = {
-                    { "Mesh", PortType::Mesh },
+                    { "Scene", PortType::Scene },
                     { "Sun", PortType::Lighting },
                     { "Ambient", PortType::Lighting },
-                };
-                def.params = {
-                    string_param("material", "Material graph", ""),
-                    enum_param("surface", "Surface", "scenario", { "scenario", "terrain", "object", "sky", "skydome", "screen" }),
+                    { "Post", PortType::Post },
                 };
                 def.evaluate = [](const Node& node, const std::vector<Value>& inputs, EvalContext& context, std::vector<Value>&, std::string& error) {
                     if (!context.scene)
@@ -717,15 +827,30 @@ namespace psl
                     {
                         return false;
                     }
-                    if (!inputs[0].mesh)
+
+                    context.scene->items.clear();
+                    if (inputs[0].scene && !inputs[0].scene->empty())
                     {
-                        error = "scene output has no mesh";
+                        context.scene->items = *inputs[0].scene;
+                    }
+                    else if (inputs[0].object && inputs[0].object->mesh)
+                    {
+                        context.scene->items.push_back(*inputs[0].object);
+                    }
+                    else
+                    {
+                        error = "scene output has no scene";
                         return false;
                     }
-                    context.scene->mesh = inputs[0].mesh;
-                    context.scene->map_scene = context.scene->mesh->map_mesh;
-                    context.scene->map_center = context.scene->mesh->map_center;
-                    context.scene->map_radius = context.scene->mesh->map_radius;
+
+                    if (context.scene->items.front().mesh)
+                    {
+                        const Mesh& first = *context.scene->items.front().mesh;
+                        context.scene->map_scene = first.map_mesh;
+                        context.scene->map_center = first.map_center;
+                        context.scene->map_radius = first.map_radius;
+                    }
+
                     SceneLighting lighting;
                     bool has_lighting = false;
                     if (inputs.size() > 1 && inputs[1].lighting)
@@ -754,17 +879,12 @@ namespace psl
                     {
                         context.scene->lighting = lighting;
                     }
-                    std::string surface_name = lowercase(param_string(node.params, "surface", "scenario"));
-                    if (surface_name == "scenario" && context.host)
+
+                    context.scene->post_stages.clear();
+                    if (inputs.size() > 3 && inputs[3].post && !inputs[3].post->empty())
                     {
-                        context.scene->surface = context.host->scenario_surface;
+                        context.scene->post_stages = *inputs[3].post;
                     }
-                    else
-                    {
-                        context.scene->surface = surface_from_name(surface_name);
-                    }
-                    context.scene->material = param_string(node.params, "material");
-                    context.scene->params = SurfaceParams{};
                     context.scene->valid = true;
                     return true;
                 };

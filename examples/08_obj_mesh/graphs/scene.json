@@ -19,12 +19,36 @@
       "id": 2,
       "type": "scene.output",
       "pos": [
-        264,
+        456,
+        120
+      ],
+      "params": {}
+    },
+    {
+      "id": 4,
+      "type": "scene.object",
+      "pos": [
+        268,
         120
       ],
       "params": {
         "material": "obj",
-        "surface": "object"
+        "surface": "object",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
       }
     }
   ],
@@ -32,6 +56,16 @@
     {
       "from": {
         "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 4,
         "port": 0
       },
       "to": {

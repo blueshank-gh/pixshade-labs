@@ -7,6 +7,7 @@
 #include "render/textures.h"
 #include "script/script_engine.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <filesystem>
@@ -53,8 +54,8 @@ namespace psl
 
         bool is_builtin_texture(const std::string& id)
         {
-            static const char* builtins[] = { "white", "black", "grey",   "cloud_noise", "detail", "snow",
-                                              "sand",  "trail", "cookie", "checker",     "uv",     "normal" };
+            static const char* builtins[] = { "white",  "black",   "grey", "cloud_noise", "detail", "snow",  "sand",     "trail",
+                                              "cookie", "checker", "uv",   "normal",      "scene",  "depth", "previous", "input" };
             for (const char* builtin : builtins)
             {
                 if (id == builtin)
@@ -517,24 +518,31 @@ namespace psl
                 {
                     state.fail("scene graph produced an invalid scene");
                 }
-                if (!scene_result.mesh)
+                if (scene_result.items.empty())
                 {
-                    state.fail("scene graph produced no mesh");
+                    state.fail("scene graph produced no objects");
                 }
-                else if (scene_result.mesh->vertices.empty())
+                for (const SceneDrawItem& item : scene_result.items)
                 {
-                    state.fail("scene graph produced an empty mesh");
-                }
-                if (scene_result.material.empty())
-                {
-                    state.fail("scene graph has no material reference");
+                    if (!item.mesh)
+                    {
+                        state.fail("scene item has no mesh");
+                    }
+                    else if (item.mesh->vertices.empty())
+                    {
+                        state.fail("scene item has an empty mesh");
+                    }
+                    if (item.material.empty())
+                    {
+                        state.fail("scene item has no shader graph");
+                    }
                 }
             }
             bool ok = state.failures.size() == before;
             std::printf("\nScene:\n  %-4s %s", ok ? "ok" : "FAIL", scene_graph.path.c_str());
             if (scene_evaluated)
             {
-                std::printf(" material:%s mesh:%zu", scene_result.material.c_str(), scene_result.mesh ? scene_result.mesh->vertices.size() : 0);
+                std::printf(" items:%zu", scene_result.items.size());
             }
             std::printf("\n");
             print_failures(state.failures, before);
@@ -545,20 +553,67 @@ namespace psl
         }
 
         size_t materials_begin = state.failures.size();
-        if (scene_evaluated && !scene_result.material.empty())
+        if (scene_evaluated)
         {
-            bool found = false;
-            for (const GraphDocument& document : shader_graphs)
+            std::vector<std::string> required_materials;
+            for (const SceneDrawItem& item : scene_result.items)
             {
-                if (document.graph.name == scene_result.material || file_stem(document.path) == scene_result.material)
+                if (!item.material.empty()
+                    && std::find(required_materials.begin(), required_materials.end(), item.material) == required_materials.end())
                 {
-                    found = true;
-                    break;
+                    required_materials.push_back(item.material);
                 }
             }
-            if (!found)
+
+            for (const std::string& material : required_materials)
             {
-                state.fail("scene material graph not found: " + scene_result.material);
+                bool found = false;
+                for (const GraphDocument& document : shader_graphs)
+                {
+                    if (document.graph.name == material || file_stem(document.path) == material)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                {
+                    state.fail("scene shader graph not found: " + material);
+                }
+            }
+        }
+        if (scene_evaluated)
+        {
+            const std::vector<std::string>& post_names = scene_result.post_stages;
+
+            for (const std::string& post_name : post_names)
+            {
+                bool found = false;
+                bool compatible = false;
+                for (const GraphDocument& document : shader_graphs)
+                {
+                    if (document.graph.name == post_name || file_stem(document.path) == post_name)
+                    {
+                        found = true;
+                        for (const Node& node : document.graph.nodes)
+                        {
+                            if (node.type == "shader.program")
+                            {
+                                compatible = node.params.get_string("vertex").empty() && !node.params.get_string("pixel").empty();
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+                if (!found)
+                {
+                    state.fail("scene post shader graph not found: " + post_name);
+                }
+                else if (!compatible)
+                {
+                    state.fail("post shader graph " + post_name + " must use the built-in screen vertex shader");
+                }
             }
         }
 

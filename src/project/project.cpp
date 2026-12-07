@@ -890,14 +890,21 @@ float4 main(const PS_INPUT input) : COLOR
       "params": { "radius": 100.0, "segments": 48, "rings": 24 }
     },
     {
+      "id": 3,
+      "type": "scene.object",
+      "pos": [ 300, 120 ],
+      "params": { "material": "starter", "surface": "object", "translation": [ 0, 0, 0 ], "rotation": [ 0, 0, 0 ], "scale": [ 1, 1, 1 ] }
+    },
+    {
       "id": 2,
       "type": "scene.output",
-      "pos": [ 460, 120 ],
-      "params": { "material": "starter", "surface": "object" }
+      "pos": [ 540, 120 ],
+      "params": {}
     }
   ],
   "links": [
-    { "from": { "node": 1, "port": 0 }, "to": { "node": 2, "port": 0 } }
+    { "from": { "node": 1, "port": 0 }, "to": { "node": 3, "port": 0 } },
+    { "from": { "node": 3, "port": 0 }, "to": { "node": 2, "port": 0 } }
   ]
 }
 )";

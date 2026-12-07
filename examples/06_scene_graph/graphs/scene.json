@@ -7,8 +7,8 @@
       "id": 1,
       "type": "scene.sphere",
       "pos": [
-        12,
-        120
+        -148,
+        88
       ],
       "params": {
         "radius": 55,
@@ -20,8 +20,8 @@
       "id": 2,
       "type": "scene.transform",
       "pos": [
-        200,
-        120
+        24,
+        88
       ],
       "params": {
         "translation": [
@@ -45,8 +45,8 @@
       "id": 3,
       "type": "scene.array",
       "pos": [
-        376,
-        120
+        200,
+        88
       ],
       "params": {
         "count": 3,
@@ -64,17 +64,41 @@
         552,
         120
       ],
+      "params": {}
+    },
+    {
+      "id": 8,
+      "type": "scene.object",
+      "pos": [
+        376,
+        88
+      ],
       "params": {
         "material": "array",
-        "surface": "object"
+        "surface": "object",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
       }
     },
     {
       "id": 6,
       "type": "scene.sun",
       "pos": [
-        12,
-        184
+        204,
+        152
       ],
       "params": {
         "azimuth": 48,
@@ -92,8 +116,8 @@
       "id": 7,
       "type": "scene.ambient",
       "pos": [
-        12,
-        248
+        204,
+        216
       ],
       "params": {
         "color": [
@@ -149,6 +173,16 @@
     {
       "from": {
         "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 8,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 8,
         "port": 0
       },
       "to": {

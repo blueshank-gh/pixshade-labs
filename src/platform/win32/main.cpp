@@ -89,7 +89,7 @@ namespace
             "  --frames <n>         frames to render before capture (default 2)\n"
             "  --time <seconds>     animation time for capture (default 1.0)\n"
             "  --hidden             do not show the window\n"
-            "  --workflow           preview the project scene and material graphs\n"
+            "  --workflow           preview the project scene and shader graphs\n"
             "  --state <file>       override the project state file\n"
             "  --shaders <dir>      legacy shader directory for verify/list/reload-test\n"
             "  --verify             verify shaders, scenarios, graphs, and materials, then exit\n"

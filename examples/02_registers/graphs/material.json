@@ -125,7 +125,7 @@
         0.30000001192092896,
         1
       ],
-      "text": "c0 is the tint color. c1.w is animated by the scenario.",
+      "text": "c0 is the tint color.\nc1.w is animated by the scenario.\n\nIf you adjust the Constant here, you can adjust the color of the sphere.",
       "z": 0
     }
   ]

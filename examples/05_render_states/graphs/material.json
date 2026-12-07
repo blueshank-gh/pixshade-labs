@@ -111,5 +111,27 @@
         "port": 0
       }
     }
+  ],
+  "annotations": [
+    {
+      "id": 100,
+      "kind": "comment",
+      "pos": [
+        -120,
+        -64
+      ],
+      "size": [
+        560,
+        112
+      ],
+      "color": [
+        0.95,
+        0.72,
+        0.3,
+        1
+      ],
+      "text": "Render state: additive blend adds the glow; cull none shows the plane from both sides; depth test and depth write off keep it from occluding other objects. c0 is the glow color and alpha used by the radial falloff in glow_ps30.",
+      "z": 0
+    }
   ]
 }

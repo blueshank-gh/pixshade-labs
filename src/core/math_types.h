@@ -241,6 +241,49 @@ namespace psl
         return result;
     }
 
+    inline Mat4 rotation_euler(const Vec3& degrees)
+    {
+        const float rx = degrees.x * kPi / 180.0f;
+        const float ry = degrees.y * kPi / 180.0f;
+        const float rz = degrees.z * kPi / 180.0f;
+
+        auto rotate = [&](const Vec3& value) {
+            Vec3 result = value;
+            float c = std::cos(rx);
+            float s = std::sin(rx);
+            result = { result.x, result.y * c - result.z * s, result.y * s + result.z * c };
+            c = std::cos(ry);
+            s = std::sin(ry);
+            result = { result.x * c + result.z * s, result.y, -result.x * s + result.z * c };
+            c = std::cos(rz);
+            s = std::sin(rz);
+            result = { result.x * c - result.y * s, result.x * s + result.y * c, result.z };
+            return result;
+        };
+
+        Mat4 result = Mat4::identity();
+        const Vec3 x = rotate({ 1.0f, 0.0f, 0.0f });
+        const Vec3 y = rotate({ 0.0f, 1.0f, 0.0f });
+        const Vec3 z = rotate({ 0.0f, 0.0f, 1.0f });
+        result.m[0][0] = x.x;
+        result.m[0][1] = x.y;
+        result.m[0][2] = x.z;
+        result.m[0][3] = 0.0f;
+        result.m[1][0] = y.x;
+        result.m[1][1] = y.y;
+        result.m[1][2] = y.z;
+        result.m[1][3] = 0.0f;
+        result.m[2][0] = z.x;
+        result.m[2][1] = z.y;
+        result.m[2][2] = z.z;
+        result.m[2][3] = 0.0f;
+        result.m[3][0] = 0.0f;
+        result.m[3][1] = 0.0f;
+        result.m[3][2] = 0.0f;
+        result.m[3][3] = 1.0f;
+        return result;
+    }
+
     inline Mat4 look_at_lh(const Vec3& eye, const Vec3& target, const Vec3& up)
     {
         Vec3 zaxis = normalize(target - eye);

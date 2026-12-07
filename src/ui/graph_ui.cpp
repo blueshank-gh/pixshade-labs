@@ -200,6 +200,29 @@ namespace psl
                         return "sun + ambient";
                     }
                     return value.lighting->has_sun ? "sun" : "ambient";
+                case PortType::Object:
+                    if (!value.object || !value.object->mesh)
+                    {
+                        return "(no object)";
+                    }
+                    std::snprintf(
+                        buffer, sizeof(buffer), "%s / %zu tris", value.object->material.empty() ? "(no material)" : value.object->material.c_str(),
+                        value.object->mesh->indices.size() / 3);
+                    return buffer;
+                case PortType::Scene:
+                    if (!value.scene)
+                    {
+                        return "(no scene)";
+                    }
+                    std::snprintf(buffer, sizeof(buffer), "%zu object%s", value.scene->size(), value.scene->size() == 1 ? "" : "s");
+                    return buffer;
+                case PortType::Post:
+                    if (!value.post)
+                    {
+                        return "(no post)";
+                    }
+                    std::snprintf(buffer, sizeof(buffer), "%zu stage%s", value.post->size(), value.post->size() == 1 ? "" : "s");
+                    return buffer;
             }
             return {};
         }
@@ -270,9 +293,13 @@ namespace psl
                 return "(" + std::to_string(node.params.get_number("x", 0.0)) + ", " + std::to_string(node.params.get_number("y", 0.0)) + ", "
                     + std::to_string(node.params.get_number("z", 0.0)) + ", " + std::to_string(node.params.get_number("w", 1.0)) + ")";
             }
-            if (node.type == "scene.output")
+            if (node.type == "scene.object")
             {
                 return node.params.get_string("material") + " / " + node.params.get_string("surface");
+            }
+            if (node.type == "scene.output")
+            {
+                return "final";
             }
             if (node.type == "scene.terrain")
             {
@@ -1353,6 +1380,18 @@ namespace psl
             return !path.empty();
         }
 
+        bool graph_is_post_material(const GraphDocument& document)
+        {
+            for (const Node& node : document.graph.nodes)
+            {
+                if (node.type == "shader.program")
+                {
+                    return node.params.get_string("vertex").empty() && !node.params.get_string("pixel").empty();
+                }
+            }
+            return false;
+        }
+
         void param_text(App& app, GraphDocument& document, Node& node, const ParamDef& param)
         {
             std::vector<std::string> choices;
@@ -1363,8 +1402,20 @@ namespace psl
             else if (node.type == "shader.sampler" && param.name == "texture")
             {
                 choices = app.textures.ids();
+                choices.push_back("scene");
+                choices.push_back("depth");
             }
-            else if (node.type == "scene.output" && param.name == "material")
+            else if (node.type == "post.stage" && param.name == "shader")
+            {
+                for (const GraphDocument& graph : app.shader_graphs)
+                {
+                    if (graph_is_post_material(graph))
+                    {
+                        choices.push_back(graph.graph.name);
+                    }
+                }
+            }
+            else if (node.type == "scene.object" && param.name == "material")
             {
                 for (const GraphDocument& graph : app.shader_graphs)
                 {
@@ -1372,7 +1423,9 @@ namespace psl
                 }
             }
 
-            if (!choices.empty())
+            const bool allow_none = (node.type == "scene.object" && param.name == "material") || (node.type == "post.stage" && param.name == "shader")
+                || (node.type == "shader.program" && param.name == "vertex");
+            if (!choices.empty() || allow_none)
             {
                 const bool texture_choice = node.type == "shader.sampler" && param.name == "texture";
                 std::string current = node.params.get_string(param.name, param.default_value.as_string());
@@ -1381,6 +1434,19 @@ namespace psl
                 std::string id = "##" + param.name;
                 if (ImGui::BeginCombo(id.c_str(), current.empty() ? "(none)" : current.c_str()))
                 {
+                    if (allow_none)
+                    {
+                        const bool selected = current.empty();
+                        if (ImGui::Selectable("(none)", selected))
+                        {
+                            node.params.set(param.name, Json(""));
+                            touch_graph(app, document);
+                        }
+                        if (selected)
+                        {
+                            ImGui::SetItemDefaultFocus();
+                        }
+                    }
                     for (const std::string& choice : choices)
                     {
                         bool selected = choice == current;
@@ -1422,7 +1488,9 @@ namespace psl
                 return;
             }
 
-            if ((node.type == "scene.mesh" || node.type == "scene.bsp") && param.name == "path")
+            const bool mesh_path = (node.type == "scene.mesh" || node.type == "scene.bsp") && param.name == "path";
+            const bool script_path = node.type == "shader.lua" && param.name == "script";
+            if (mesh_path || script_path)
             {
                 char buffer[512]{};
                 std::string text = node.params.get_string(param.name, param.default_value.as_string());
@@ -1439,8 +1507,9 @@ namespace psl
                 if (ImGui::Button("Browse..."))
                 {
                     std::string selected;
-                    const wchar_t* filter = node.type == "scene.bsp" ? L"Source BSP (*.bsp)\0*.bsp\0All files\0*.*\0"
-                                                                     : L"Wavefront OBJ (*.obj)\0*.obj\0All files\0*.*\0";
+                    const wchar_t* filter = script_path ? L"Lua scripts (*.lua)\0*.lua\0All files\0*.*\0"
+                                                        : (node.type == "scene.bsp" ? L"Source BSP (*.bsp)\0*.bsp\0All files\0*.*\0"
+                                                                                    : L"Wavefront OBJ (*.obj)\0*.obj\0All files\0*.*\0");
                     if (browse_file_path(app, selected, filter))
                     {
                         node.params.set(param.name, Json(selected));
@@ -1674,6 +1743,7 @@ namespace psl
             workflow_kind = GraphKind::Scene;
             selected_node = 0;
             selected_annotation = 0;
+            graph_frame_requested = true;
             mark_state_dirty();
         }
         ImGui::SameLine();
@@ -1682,14 +1752,21 @@ namespace psl
             workflow_kind = GraphKind::Shader;
             selected_node = 0;
             selected_annotation = 0;
-            sync_material_graph();
+            if (!active_shader_document())
+            {
+                sync_material_graph();
+            }
+            if (!active_shader_document() && !shader_graphs.empty())
+            {
+                active_shader_graph = 0;
+            }
             graph_frame_requested = true;
             mark_state_dirty();
         }
         std::string scene_material;
         for (const Node& node : scene_graph.graph.nodes)
         {
-            if (node.type == "scene.output")
+            if (node.type == "scene.object")
             {
                 scene_material = node.params.get_string("material");
                 break;
@@ -1725,8 +1802,6 @@ namespace psl
             {
                 ImGui::SetTooltip("%s", active->path.c_str());
             }
-            ImGui::SameLine();
-            ImGui::TextDisabled("scene material: %s", scene_material.empty() ? "(none)" : scene_material.c_str());
         }
         else
         {
@@ -1811,23 +1886,33 @@ namespace psl
             {
                 if (active && scene_graph.loaded)
                 {
+                    bool assigned = false;
                     for (Node& node : scene_graph.graph.nodes)
                     {
-                        if (node.type == "scene.output")
+                        if (node.type == "scene.object")
                         {
                             node.params.set("material", Json(active->graph.name));
+                            assigned = true;
+                            break;
                         }
                     }
-                    scene_graph.dirty = true;
-                    workflow_scene_dirty = true;
-                    std::string error;
-                    if (save_graph(scene_graph, &error))
+                    if (!assigned)
                     {
-                        status = "scene material set to " + active->graph.name;
+                        status = "the scene has no Object node to assign";
                     }
                     else
                     {
-                        workflow_error = error;
+                        scene_graph.dirty = true;
+                        workflow_scene_dirty = true;
+                        std::string error;
+                        if (save_graph(scene_graph, &error))
+                        {
+                            status = "scene object material set to " + active->graph.name;
+                        }
+                        else
+                        {
+                            workflow_error = error;
+                        }
                     }
                 }
             }
@@ -1842,7 +1927,16 @@ namespace psl
         ImGui::SameLine();
         if (workflow_enabled && workflow_error.empty())
         {
-            ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.55f, 1.0f), "previewing %s", workflow_preview_material.c_str());
+            std::string preview = "previewing " + workflow_preview_material;
+            if (material_results.size() > 1 || !post_results.empty())
+            {
+                preview = "previewing " + std::to_string(material_results.size()) + " material" + (material_results.size() == 1 ? "" : "s");
+                if (!post_results.empty())
+                {
+                    preview += " + " + std::to_string(post_results.size()) + " post stage" + (post_results.size() == 1 ? "" : "s");
+                }
+            }
+            ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.55f, 1.0f), "%s", preview.c_str());
         }
         else if (!workflow_error.empty())
         {

@@ -870,7 +870,7 @@ namespace psl
             ImGui::TextUnformatted("2. Right-click the Project tab to create folders and files, add shader sources, or open New Shader...");
             ImGui::TextUnformatted("3. New Shader sets the logical name, stage, profile, entry point, and optional NAME=VALUE macros.");
             ImGui::TextUnformatted("4. Create a scene or shader graph with Graph > New Scene Graph... or New Shader Graph...");
-            ImGui::TextUnformatted("5. The graph previews automatically. Use Assign to scene to save it as the scene material.");
+            ImGui::TextUnformatted("5. The graph previews automatically. Use Assign to scene to assign it to the first Object.");
             ImGui::TextUnformatted("6. Add comments and groups from the graph canvas, and drag selected nodes into a group.");
             ImGui::TextUnformatted(
                 "7. The Compiler tab lists shader, Lua, graph, and project problems; click a problem to open its source at the reported line.");
@@ -1132,7 +1132,7 @@ namespace psl
                     std::string material;
                     for (const Node& node : scene_graph.graph.nodes)
                     {
-                        if (node.type == "scene.output")
+                        if (node.type == "scene.object")
                         {
                             material = node.params.get_string("material");
                             break;

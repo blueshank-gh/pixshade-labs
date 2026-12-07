@@ -77,6 +77,42 @@ namespace psl
             registers[60] = Vec4(world.m[2][0], world.m[2][1], world.m[2][2], world.m[2][3]);
         }
 
+        SourceState make_source_state(
+            const Camera& camera, float aspect, const SurfaceParams& params, const SceneLighting* lighting, const Mat4& world)
+        {
+            SourceState state;
+            state.world = world;
+            state.view = camera.view();
+            state.eye = camera.eye;
+            state.projection = camera.projection(std::max(aspect, 0.0001f));
+            state.view_projection = state.view * state.projection;
+            state.model_view_projection = state.world * state.view_projection;
+            state.view_model = state.world * state.view;
+
+            Vec3 sun_direction = params.sun_direction;
+            Vec3 sun_color = params.sun_color;
+            float sun_intensity = params.sun_intensity;
+            Vec3 ambient = params.ambient_color;
+            if (lighting)
+            {
+                if (lighting->has_sun)
+                {
+                    sun_direction = lighting->sun_direction;
+                    sun_color = lighting->sun_color;
+                    sun_intensity = lighting->sun_intensity;
+                }
+                if (lighting->has_ambient)
+                {
+                    ambient = lighting->ambient_color;
+                }
+            }
+            state.sun_direction = normalize(sun_direction);
+            state.sun_color = sun_color;
+            state.sun_intensity = sun_intensity;
+            state.ambient = ambient;
+            return state;
+        }
+
         Vec3 parse_vec3(const std::string& text, const Vec3& fallback)
         {
             std::istringstream stream(text);

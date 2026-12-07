@@ -217,7 +217,9 @@ namespace psl
             }
             if (hovered && io.MouseWheel != 0.0f)
             {
-                const SurfaceType active_surface = app.workflow_enabled && app.scene_result.valid ? app.scene_result.surface : app.surface;
+                const SurfaceType active_surface = app.workflow_enabled && app.scene_result.valid && !app.scene_result.items.empty()
+                    ? app.scene_result.items.front().surface
+                    : app.surface;
                 if (active_surface == SurfaceType::Sky || active_surface == SurfaceType::SkyDome)
                 {
                     app.camera.fov_degrees = std::clamp(app.camera.fov_degrees - io.MouseWheel * 2.0f, 20.0f, 120.0f);
@@ -291,11 +293,27 @@ namespace psl
                     }
                 }
             }
+            const SurfaceType overlay_surface = app.workflow_enabled && !app.scene_result.items.empty() ? app.scene_result.items.front().surface
+                                                                                                        : app.surface;
             char overlay_text[384]{};
-            std::snprintf(
-                overlay_text, sizeof(overlay_text), "%s  |  %s  |  %s  |  %s  |  %dx%d  |  %.0f fps",
-                shown_pixel.empty() ? "(no pixel)" : shown_pixel.c_str(), shown_vertex.empty() ? "(no vertex)" : shown_vertex.c_str(),
-                shown_source.c_str(), surface_name(app.surface), app.scene_width, app.scene_height, app.fps);
+            if (app.workflow_enabled && (app.material_results.size() > 1 || !app.post_results.empty()))
+            {
+                std::string summary = std::to_string(app.material_results.size()) + " material" + (app.material_results.size() == 1 ? "" : "s");
+                if (!app.post_results.empty())
+                {
+                    summary += " + " + std::to_string(app.post_results.size()) + " post stage" + (app.post_results.size() == 1 ? "" : "s");
+                }
+                std::snprintf(
+                    overlay_text, sizeof(overlay_text), "scene  |  %s  |  %s  |  %dx%d  |  %.0f fps", summary.c_str(), surface_name(overlay_surface),
+                    app.scene_width, app.scene_height, app.fps);
+            }
+            else
+            {
+                std::snprintf(
+                    overlay_text, sizeof(overlay_text), "%s  |  %s  |  %s  |  %s  |  %dx%d  |  %.0f fps",
+                    shown_pixel.empty() ? "(no pixel)" : shown_pixel.c_str(), shown_vertex.empty() ? "(no vertex)" : shown_vertex.c_str(),
+                    shown_source.c_str(), surface_name(overlay_surface), app.scene_width, app.scene_height, app.fps);
+            }
             draw->PushClipRect(overlay_min, overlay_max, true);
             draw->AddText(overlay, IM_COL32(210, 225, 245, 255), overlay_text);
             draw->PopClipRect();

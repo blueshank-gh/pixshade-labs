@@ -6,17 +6,95 @@
     {
       "id": 1,
       "type": "scene.sphere",
-      "pos": [ 80, 120 ],
-      "params": { "radius": 100.0, "segments": 48, "rings": 24 }
+      "pos": [
+        80,
+        120
+      ],
+      "params": {
+        "radius": 100,
+        "segments": 48,
+        "rings": 24
+      }
     },
     {
       "id": 2,
       "type": "scene.output",
-      "pos": [ 460, 120 ],
-      "params": { "material": "hello_sphere", "surface": "object" }
+      "pos": [
+        460,
+        120
+      ],
+      "params": {}
+    },
+    {
+      "id": 100,
+      "type": "scene.object",
+      "pos": [
+        268,
+        120
+      ],
+      "params": {
+        "material": "hello_sphere",
+        "surface": "object",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
     }
   ],
   "links": [
-    { "from": { "node": 1, "port": 0 }, "to": { "node": 2, "port": 0 } }
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 100,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 100,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 3,
+      "kind": "comment",
+      "pos": [
+        80,
+        0
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "This is a scene graph, which is used for developing the scene.\nShaders basically run on top of this.\nIf you mess around with the scene.object here, you can adjust what shader comes through it",
+      "z": 0
+    }
   ]
 }

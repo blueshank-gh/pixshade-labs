@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace psl
 {
@@ -361,7 +362,8 @@ namespace psl
 
         prepare_begin = now();
 
-        const SurfaceType preview_surface = workflow_enabled && scene_result.valid ? scene_result.surface : surface;
+        const SurfaceType preview_surface = workflow_enabled && scene_result.valid && !scene_result.items.empty() ? scene_result.items.front().surface
+                                                                                                                  : surface;
         if (sync_sky_radius && !workflow_enabled && (preview_surface == SurfaceType::Sky || preview_surface == SurfaceType::SkyDome)
             && ps_registers[3].w >= 1.0f)
         {
@@ -381,16 +383,70 @@ namespace psl
             mesh_dirty = false;
         }
 
-        const bool preview_material = workflow_enabled && material_result.valid && !material_result.passes.empty();
-
-        const Mesh* render_mesh = &mesh;
-        std::uint64_t render_revision = mesh_revision;
-        bool render_screen = preview_surface == SurfaceType::Screen;
-        if (workflow_enabled && scene_result.valid && scene_result.mesh)
+        struct DrawTarget
         {
-            render_mesh = scene_result.mesh.get();
-            render_revision = workflow_mesh_revision;
-            render_screen = scene_result.surface == SurfaceType::Screen;
+            const Mesh* mesh = nullptr;
+            std::uint64_t revision = 0;
+            const MaterialResult* material = nullptr;
+            bool screen = false;
+            Mat4 world = Mat4::identity();
+            bool per_item = false;
+        };
+
+        std::vector<DrawTarget> draw_targets;
+        if (workflow_enabled && scene_result.valid)
+        {
+            if (!scene_result.items.empty())
+            {
+                for (const SceneDrawItem& item : scene_result.items)
+                {
+                    if (!item.mesh)
+                    {
+                        continue;
+                    }
+                    auto material = material_results.find(item.material);
+                    if (material == material_results.end() || !material->second.valid || material->second.passes.empty())
+                    {
+                        continue;
+                    }
+                    draw_targets.push_back(
+                        DrawTarget{ item.mesh.get(), item.revision, &material->second, item.surface == SurfaceType::Screen, item.world, true });
+                }
+            }
+        }
+
+        SurfaceParams frame_params;
+        if (!scene_result.items.empty())
+        {
+            frame_params = scene_result.items.front().params;
+        }
+        const float frame_aspect = static_cast<float>(scene_width) / static_cast<float>(std::max(scene_height, 1));
+        const SourceState frame_state = make_source_state(
+            camera, frame_aspect, frame_params, scene_result.lighting ? &*scene_result.lighting : nullptr, Mat4::identity());
+
+        auto item_vertex_registers = [&](const MaterialPass& pass, const Mat4& world) {
+            if (pass.vertex.empty())
+            {
+                return pass.vertex_registers;
+            }
+            auto registers = vs_edits[pass.vertex].base;
+            SourceState item_state = frame_state;
+            item_state.world = world;
+            item_state.model_view_projection = world * item_state.view_projection;
+            item_state.view_model = world * item_state.view;
+            fill_vertex_constants(registers, item_state);
+            apply_overrides(registers, vs_edits[pass.vertex].overrides);
+            copy_written(registers, pass.vertex_registers, pass.vertex_written);
+            apply_overrides(registers, vs_edits[pass.vertex].overrides);
+            return registers;
+        };
+
+        const bool preview_material = workflow_enabled && !draw_targets.empty();
+        const bool render_screen = preview_surface == SurfaceType::Screen;
+        bool targets_are_screen = false;
+        for (const DrawTarget& target : draw_targets)
+        {
+            targets_are_screen = targets_are_screen || target.screen;
         }
 
         auto apply_int_map = [](auto& target, const auto& source) {
@@ -412,9 +468,10 @@ namespace psl
             }
         };
 
-        auto draw_material = [&](const std::string& pixel_name, const std::string& vertex_name, const RenderState& state,
-                                 const std::array<Vec4, 256>& vertex_registers, const std::array<Vec4, 224>& pixel_registers,
-                                 const std::map<int, std::string>& samplers, const std::map<int, std::string>* vertex_samplers) {
+        auto draw_material = [&](const Mesh& target_mesh, std::uint64_t target_revision, bool screen_mode, const std::string& pixel_name,
+                                 const std::string& vertex_name, const RenderState& state, const std::array<Vec4, 256>& vertex_registers,
+                                 const std::array<Vec4, 224>& pixel_registers, const std::map<int, std::string>& samplers,
+                                 const std::map<int, std::string>* vertex_samplers, bool post_process = false) {
             ShaderEntry* pixel = library.find(pixel_name);
             ShaderEntry* vertex = library.find(vertex_name);
 
@@ -446,7 +503,13 @@ namespace psl
             request.vertex_constants = &vertex_registers;
             request.pixel_constants = &pixel_registers;
             request.state = state;
-            request.screen = render_screen;
+            request.screen = screen_mode;
+            request.post_process = post_process;
+            if (post_process)
+            {
+                const float far_plane = std::max(camera.far_plane, 0.0001f);
+                request.post_params = Vec4(camera.near_plane, far_plane, 1.0f / far_plane, 0.0f);
+            }
             request.textures = bind_textures(pixel_name, samplers);
             request.vertex_int_constants = &vertex_int_constants;
             request.pixel_int_constants = &pixel_int_constants;
@@ -461,6 +524,14 @@ namespace psl
                     {
                         request.sampler_states[index] = sampler_state;
                     }
+                }
+            }
+            for (const auto& [index, id] : samplers)
+            {
+                if (id == "depth" && index >= 0 && index < 16)
+                {
+                    request.sampler_states[index].filter = Point;
+                    request.sampler_states[index].min_lod = 0.0f;
                 }
             }
 
@@ -507,35 +578,131 @@ namespace psl
                 }
             }
 
-            renderer.draw(*render_mesh, render_revision, request);
+            renderer.draw(target_mesh, target_revision, request);
         };
 
-        const RenderState clear_state = preview_material ? material_result.passes.front().state : render_state;
+        const RenderState clear_state = preview_material && !draw_targets.front().material->passes.empty()
+            ? draw_targets.front().material->passes.front().state
+            : render_state;
+
+        bool post_enabled = false;
+        if (preview_material && !targets_are_screen && !post_results.empty() && renderer.post_process_available())
+        {
+            if (post_mesh.vertices.empty())
+            {
+                post_mesh = build_screen_quad();
+            }
+            post_mesh_revision = 0x7fffffffffffffffull;
+            post_enabled = true;
+        }
 
         prepare_ms += elapsed_ms(prepare_begin, now());
 
         double scene_ms = 0.0;
         const auto scene_begin = now();
-        if (!renderer.begin_scene(clear_state))
+        if (!renderer.begin_scene(clear_state, post_enabled))
         {
             const bool recovered = !renderer.device_lost() || recover_device();
             record_frame(tick_ms, workflow_ms, prepare_ms, elapsed_ms(scene_begin, now()), 0.0, 0.0);
             return recovered;
         }
+
+        if (post_enabled)
+        {
+            std::string depth_error;
+            if (!renderer.begin_depth(camera.near_plane, camera.far_plane, depth_error))
+            {
+                renderer.end_scene_and_present(false);
+                const bool recovered = !renderer.device_lost() || recover_device();
+                record_frame(tick_ms, workflow_ms, prepare_ms, elapsed_ms(scene_begin, now()), 0.0, 0.0);
+                return recovered;
+            }
+            for (const DrawTarget& target : draw_targets)
+            {
+                const MaterialPass& pass = target.material->passes.front();
+                std::array<Vec4, 256> item_registers;
+                const std::array<Vec4, 256>* registers = &pass.vertex_registers;
+                if (target.per_item)
+                {
+                    item_registers = item_vertex_registers(pass, target.world);
+                    registers = &item_registers;
+                }
+                DrawRequest depth_request;
+                depth_request.vertex_constants = registers;
+                depth_request.state = pass.state;
+                renderer.draw_depth(*target.mesh, target.revision, depth_request);
+            }
+            if (!renderer.restore_scene_target(depth_error))
+            {
+                renderer.end_scene_and_present(false);
+                const bool recovered = !renderer.device_lost() || recover_device();
+                record_frame(tick_ms, workflow_ms, prepare_ms, elapsed_ms(scene_begin, now()), 0.0, 0.0);
+                return recovered;
+            }
+        }
+
         if (gradient_background)
         {
             renderer.draw_background(clear_state.clear_color);
         }
         if (preview_material)
         {
-            for (const MaterialPass& pass : material_result.passes)
+            for (const DrawTarget& target : draw_targets)
             {
-                draw_material(pass.pixel, pass.vertex, pass.state, pass.vertex_registers, pass.pixel_registers, pass.samplers, &pass.vertex_samplers);
+                for (const MaterialPass& pass : target.material->passes)
+                {
+                    std::array<Vec4, 256> item_registers;
+                    const std::array<Vec4, 256>* registers = &pass.vertex_registers;
+                    if (target.per_item)
+                    {
+                        item_registers = item_vertex_registers(pass, target.world);
+                        registers = &item_registers;
+                    }
+                    draw_material(
+                        *target.mesh, target.revision, target.screen, pass.pixel, pass.vertex, pass.state, *registers, pass.pixel_registers,
+                        pass.samplers, &pass.vertex_samplers);
+                }
             }
         }
         else
         {
-            draw_material(ps_name, vs_name, render_state, vs_registers, ps_registers, sampler_choices[ps_name], nullptr);
+            draw_material(
+                mesh, mesh_revision, render_screen, ps_name, vs_name, render_state, vs_registers, ps_registers, sampler_choices[ps_name], nullptr);
+        }
+        if (post_enabled)
+        {
+            std::string post_error;
+            if (renderer.begin_post_chain(post_error))
+            {
+                for (const MaterialResult& stage : post_results)
+                {
+                    if (!renderer.begin_post_stage(post_error))
+                    {
+                        status = post_error;
+                        break;
+                    }
+                    for (const MaterialPass& pass : stage.passes)
+                    {
+                        RenderState state = pass.state;
+                        state.depth_test = false;
+                        state.depth_write = false;
+                        state.cull = CullMode::None;
+                        state.wireframe = false;
+                        draw_material(
+                            post_mesh, post_mesh_revision, true, pass.pixel, pass.vertex, state, pass.vertex_registers, pass.pixel_registers,
+                            pass.samplers, &pass.vertex_samplers, true);
+                    }
+                    renderer.end_post_stage();
+                }
+                if (!renderer.end_post_chain(post_error))
+                {
+                    status = post_error;
+                }
+            }
+            else
+            {
+                status = post_error;
+            }
         }
         if (!project_loaded)
         {
@@ -602,7 +769,23 @@ namespace psl
             {
                 id = textures.default_for_sampler(pixel_name, sampler.index, sampler.name);
             }
-            IDirect3DTexture9* texture = textures.get(id);
+            IDirect3DTexture9* texture = nullptr;
+            if (id == "scene")
+            {
+                texture = renderer.scene_source_texture();
+            }
+            else if (id == "previous" || id == "input")
+            {
+                texture = renderer.post_input_texture();
+            }
+            else if (id == "depth")
+            {
+                texture = renderer.depth_texture();
+            }
+            else
+            {
+                texture = textures.get(id);
+            }
             bindings[sampler.index] = texture ? texture : fallback;
         }
         return bindings;
