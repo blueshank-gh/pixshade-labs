@@ -45,7 +45,7 @@ namespace psl
             std::string label;
             if (is_shader)
             {
-                label = std::string(shader_marker(shader, shader_name == app.ps_name || shader_name == app.vs_name)) + "  ";
+                label = std::string(shader_marker(shader)) + "  ";
             }
             label += node.name;
 

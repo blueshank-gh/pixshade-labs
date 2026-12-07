@@ -67,7 +67,7 @@ namespace psl
             {
                 ShaderEntry* entry = app.library.find(name);
                 const bool active = pixel ? name == app.ps_name : name == app.vs_name;
-                std::string label = std::string(shader_marker(entry, active)) + "  " + name;
+                std::string label = std::string(shader_marker(entry)) + "  " + name;
                 ImGui::PushID(name.c_str());
                 if (ImGui::Selectable(label.c_str(), active))
                 {

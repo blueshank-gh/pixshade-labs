@@ -12,7 +12,7 @@ namespace psl
         "Terrain mesh", "Object cube", "Sky quad", "Sky dome", "Screen quad",
     };
 
-    const char* shader_marker(const ShaderEntry* entry, bool active)
+    const char* shader_marker(const ShaderEntry* entry)
     {
         if (!entry)
         {
@@ -30,7 +30,7 @@ namespace psl
         {
             return "**";
         }
-        return active ? ">>" : "ok";
+        return "ok";
     }
 
     std::string problem_summary(int errors, int warnings, const char* fallback)
