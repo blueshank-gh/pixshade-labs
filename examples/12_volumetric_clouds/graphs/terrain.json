@@ -1,0 +1,182 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "terrain",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        64,
+        144
+      ],
+      "params": {
+        "name": "Main",
+        "pixel": "terrain_ps30",
+        "vertex": "terrain_vs30"
+      }
+    },
+    {
+      "id": 2,
+      "type": "shader.material_output",
+      "pos": [
+        824,
+        152
+      ],
+      "params": {}
+    },
+    {
+      "id": 3,
+      "type": "shader.render_state",
+      "pos": [
+        284,
+        152
+      ],
+      "params": {
+        "blend": "opaque",
+        "cull": "none",
+        "depth_test": true,
+        "depth_write": true,
+        "wireframe": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "shader.vector",
+      "pos": [
+        346,
+        40
+      ],
+      "params": {
+        "x": 0.561,
+        "y": -0.801,
+        "z": 0.208,
+        "w": 1.5
+      }
+    },
+    {
+      "id": 5,
+      "type": "shader.register",
+      "pos": [
+        460,
+        136
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "component": "all"
+      }
+    },
+    {
+      "id": 6,
+      "type": "shader.vector",
+      "pos": [
+        607,
+        40
+      ],
+      "params": {
+        "x": 1,
+        "y": 0.88,
+        "z": 0.72,
+        "w": 0.8
+      }
+    },
+    {
+      "id": 7,
+      "type": "shader.register",
+      "pos": [
+        648,
+        136
+      ],
+      "params": {
+        "index": 1,
+        "stage": "ps",
+        "component": "all"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 5,
+        "port": 0
+      },
+      "to": {
+        "node": 7,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 6,
+        "port": 0
+      },
+      "to": {
+        "node": 7,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 7,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 100,
+      "kind": "comment",
+      "pos": [
+        336,
+        -64
+      ],
+      "size": [
+        620,
+        96
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "c0 = (sun direction, intensity).\nc1 = (sun tint, ambient strength).\nThe same sun vector is used by the cloud graph.",
+      "z": 0
+    }
+  ]
+}

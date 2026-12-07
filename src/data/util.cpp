@@ -82,6 +82,36 @@ namespace psl
         return lowercase(text);
     }
 
+    std::string project_relative_path(const std::string& root, const std::string& path)
+    {
+        if (root.empty() || path.empty())
+        {
+            return path;
+        }
+        std::error_code code;
+        const fs::path root_path = fs::weakly_canonical(fs::path(root), code);
+        if (code)
+        {
+            return path;
+        }
+        const fs::path target_path = fs::weakly_canonical(fs::path(path), code);
+        if (code)
+        {
+            return path;
+        }
+        const fs::path relative = fs::relative(target_path, root_path, code);
+        if (code || relative.empty())
+        {
+            return path;
+        }
+        const std::string text = relative.generic_string();
+        if (text == ".." || text.rfind("../", 0) == 0)
+        {
+            return path;
+        }
+        return text;
+    }
+
     std::string lowercase(std::string value)
     {
         std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });

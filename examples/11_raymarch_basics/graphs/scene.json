@@ -1,0 +1,100 @@
+{
+  "schema": 3,
+  "kind": "scene",
+  "name": "raymarch-basics-scene",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "scene.primitive",
+      "pos": [
+        80,
+        120
+      ],
+      "params": {
+        "surface": "object",
+        "size": 160,
+        "grid": 1
+      }
+    },
+    {
+      "id": 2,
+      "type": "scene.object",
+      "pos": [
+        320,
+        120
+      ],
+      "params": {
+        "material": "raymarch",
+        "surface": "object",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "scene.output",
+      "pos": [
+        600,
+        120
+      ],
+      "params": {}
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 2,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 100,
+      "kind": "comment",
+      "pos": [
+        80,
+        16
+      ],
+      "size": [
+        520,
+        120
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "A large box surrounds the camera.\nThe raymarch material culls front faces, so the camera sees the inside back faces.\nThe vertex shader turns each point into a camera ray.",
+      "z": 0
+    }
+  ]
+}

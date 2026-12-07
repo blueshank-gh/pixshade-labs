@@ -281,6 +281,7 @@ namespace psl
         void set_surface(SurfaceType type);
         void compile_active();
         void compile_shader(const std::string& name);
+        void compile_shaders(const std::vector<std::string>& names);
         void reload_shaders();
         void ensure_sampler_defaults(const std::string& name);
         void ensure_edits(const std::string& name);
@@ -455,6 +456,9 @@ namespace psl
         bool explorer_loaded = false;
         int library_tab = 0;
         std::string explorer_selection;
+        std::vector<std::string> explorer_selections;
+        std::vector<std::string> shader_selections;
+        std::string shader_selection_anchor;
         std::array<bool, kPanelCount> panel_visible = { true, true, true, true, true, true, true, false };
         std::array<bool, kPanelCount> panel_focus{};
         PanelId last_focused_panel = PanelId::Count;

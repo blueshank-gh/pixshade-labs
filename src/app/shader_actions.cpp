@@ -691,6 +691,44 @@ namespace psl
         sync_editor_diagnostics();
     }
 
+    void App::compile_shaders(const std::vector<std::string>& names)
+    {
+        if (names.empty())
+        {
+            return;
+        }
+        int compiled = 0;
+        int failed = 0;
+        for (const std::string& name : names)
+        {
+            const ShaderEntry* entry = library.find(name);
+            if (!entry)
+            {
+                ++failed;
+                continue;
+            }
+            compile_shader(name);
+            if (entry->compiled)
+            {
+                ++compiled;
+            }
+            else
+            {
+                ++failed;
+            }
+        }
+        if (names.size() > 1)
+        {
+            status = "compiled " + std::to_string(compiled) + " of " + std::to_string(names.size()) + " shader(s)";
+            if (failed > 0)
+            {
+                status += ", " + std::to_string(failed) + " failed";
+            }
+        }
+        compile_error = shader_error_text();
+        sync_editor_diagnostics();
+    }
+
     std::string App::shader_error_text()
     {
         std::string result;
@@ -717,6 +755,14 @@ namespace psl
     void App::reload_shaders()
     {
         library.rescan();
+        shader_selections.erase(
+            std::remove_if(
+                shader_selections.begin(), shader_selections.end(), [this](const std::string& name) { return library.find(name) == nullptr; }),
+            shader_selections.end());
+        if (library.find(shader_selection_anchor) == nullptr)
+        {
+            shader_selection_anchor.clear();
+        }
         compile_active();
         explorer_loaded = false;
         if (library_tab == 0)

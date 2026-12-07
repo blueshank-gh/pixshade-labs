@@ -41,6 +41,7 @@ namespace psl
         bool save_all(std::vector<std::string>& saved_paths, std::string& error);
         std::vector<std::string> take_saved_paths();
         void set_diagnostics(const std::vector<EditorDiagnostic>& diagnostics);
+        void set_project_root(const std::string& root);
         void focus_path(const std::string& path);
         const std::string& active_path() const;
         static bool is_text_file(const std::string& path);
@@ -58,6 +59,7 @@ namespace psl
         std::vector<std::unique_ptr<Tab>> tabs_;
         std::map<std::string, std::map<int, std::string>> markers_;
         std::vector<std::string> saved_paths_;
+        std::string project_root_;
         std::string error_;
         std::string close_error_;
         int active_ = -1;

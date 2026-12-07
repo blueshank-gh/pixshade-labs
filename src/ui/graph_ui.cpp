@@ -1512,7 +1512,7 @@ namespace psl
                                                                                     : L"Wavefront OBJ (*.obj)\0*.obj\0All files\0*.*\0");
                     if (browse_file_path(app, selected, filter))
                     {
-                        node.params.set(param.name, Json(selected));
+                        node.params.set(param.name, Json(project_relative_path(app.project.root(), selected)));
                         touch_graph(app, document);
                     }
                 }

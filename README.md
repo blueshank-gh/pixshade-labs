@@ -61,6 +61,8 @@ Open the folder from the start screen or pass it on the command line.
 | `08_obj_mesh` | OBJ mesh loading |
 | `09_multipass` | Layered passes with scoped bindings |
 | `10_multi_object` | Multiple objects, per-object materials, and a post pass |
+| `11_raymarch_basics` | Orbit-camera raymarch, step budgets, and cost heatmaps |
+| `12_volumetric_clouds` | Volumetric clouds, 3D noise, and light marching |
 
 ## Command line
 
@@ -69,10 +71,12 @@ psl.exe <project>                    # open a project
 psl.exe <project> --verify           # validate shaders, graphs, and scenarios
 psl.exe <project> --list             # list reflected shader data
 psl.exe <project> --capture=out.png  # render a capture
+psl.exe <project> --export out --export-format vcs  # export compiled shaders
 ```
 
-`--verify` and `--list` do not create a GPU device.\
-`--capture` needs a working Direct3D 9 device.
+`--verify`, `--list`, and `--export` do not create a GPU device.\
+`--capture` needs a working Direct3D 9 device.\
+`--export-format` accepts `cso` (raw D3D9 bytecode), `vcs` (Valve shader container), or `asm` (disassembly).
 
 ## Special Thanks & History
 

@@ -79,12 +79,17 @@ namespace psl
         select_requested_ = false;
     }
 
+    void EditorTabs::set_project_root(const std::string& root)
+    {
+        project_root_ = root;
+    }
+
     bool EditorTabs::is_text_file(const std::string& path)
     {
         std::string extension = file_extension(path);
         return extension == ".hlsl" || extension == ".hlsli" || extension == ".fx" || extension == ".h" || extension == ".hpp" || extension == ".c"
             || extension == ".cpp" || extension == ".cc" || extension == ".lua" || extension == ".json" || extension == ".md" || extension == ".txt"
-            || extension == ".ini";
+            || extension == ".ini" || extension == ".asm";
     }
 
     std::string EditorTabs::language_for_path(const std::string& path)
@@ -607,7 +612,8 @@ namespace psl
                     if (ImGui::BeginTabItem(label.c_str(), &tab_open, tab_flags))
                     {
                         active_ = index;
-                        ImGui::TextDisabled("%s  %s", tab.language.empty() ? "plain text" : tab.language.c_str(), tab.path.c_str());
+                        const std::string display_path = project_relative_path(project_root_, tab.path);
+                        ImGui::TextDisabled("%s  %s", tab.language.empty() ? "plain text" : tab.language.c_str(), display_path.c_str());
                         std::string content_id = "##editor" + std::to_string(tab.id);
                         tab.editor->Render(content_id.c_str(), ImVec2(0.0f, 0.0f), true);
                         if (tab.editor->IsTextChanged())

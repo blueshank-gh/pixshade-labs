@@ -1,0 +1,401 @@
+{
+  "schema": 3,
+  "kind": "shader",
+  "name": "clouds",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "shader.program",
+      "pos": [
+        -196,
+        152
+      ],
+      "params": {
+        "name": "Main",
+        "pixel": "clouds_ps30",
+        "vertex": "clouds_vs30"
+      }
+    },
+    {
+      "id": 2,
+      "type": "shader.material_output",
+      "pos": [
+        1400,
+        152
+      ],
+      "params": {}
+    },
+    {
+      "id": 3,
+      "type": "shader.render_state",
+      "pos": [
+        24,
+        152
+      ],
+      "params": {
+        "blend": "opaque",
+        "cull": "front",
+        "depth_test": true,
+        "depth_write": false,
+        "wireframe": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "shader.vector",
+      "pos": [
+        152,
+        56
+      ],
+      "params": {
+        "x": 64,
+        "y": 4,
+        "z": 0.55,
+        "w": 1
+      }
+    },
+    {
+      "id": 5,
+      "type": "shader.register",
+      "pos": [
+        236,
+        148
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "component": "all"
+      }
+    },
+    {
+      "id": 6,
+      "type": "shader.vector",
+      "pos": [
+        415,
+        56
+      ],
+      "params": {
+        "x": 0.0025,
+        "y": 0.0012,
+        "z": 0,
+        "w": 0
+      }
+    },
+    {
+      "id": 7,
+      "type": "shader.register",
+      "pos": [
+        456,
+        148
+      ],
+      "params": {
+        "index": 1,
+        "stage": "ps",
+        "component": "all"
+      }
+    },
+    {
+      "id": 8,
+      "type": "shader.time",
+      "pos": [
+        236,
+        -108
+      ],
+      "params": {}
+    },
+    {
+      "id": 9,
+      "type": "shader.float",
+      "pos": [
+        428,
+        -56
+      ],
+      "params": {
+        "value": 5
+      }
+    },
+    {
+      "id": 10,
+      "type": "shader.multiply",
+      "pos": [
+        620,
+        -108
+      ],
+      "params": {}
+    },
+    {
+      "id": 11,
+      "type": "shader.register",
+      "pos": [
+        668,
+        148
+      ],
+      "params": {
+        "index": 1,
+        "stage": "ps",
+        "component": "z"
+      }
+    },
+    {
+      "id": 12,
+      "type": "shader.vector",
+      "pos": [
+        778,
+        56
+      ],
+      "params": {
+        "x": 0.561,
+        "y": -0.801,
+        "z": 0.208,
+        "w": 1.5
+      }
+    },
+    {
+      "id": 13,
+      "type": "shader.register",
+      "pos": [
+        860,
+        148
+      ],
+      "params": {
+        "index": 2,
+        "stage": "ps",
+        "component": "all"
+      }
+    },
+    {
+      "id": 14,
+      "type": "shader.vector",
+      "pos": [
+        1055,
+        56
+      ],
+      "params": {
+        "x": 1,
+        "y": 0.88,
+        "z": 0.72,
+        "w": 0.55
+      }
+    },
+    {
+      "id": 15,
+      "type": "shader.register",
+      "pos": [
+        1052,
+        152
+      ],
+      "params": {
+        "index": 3,
+        "stage": "ps",
+        "component": "all"
+      }
+    },
+    {
+      "id": 16,
+      "type": "shader.sampler",
+      "pos": [
+        1224,
+        152
+      ],
+      "params": {
+        "index": 0,
+        "stage": "ps",
+        "texture": "cloud_noise"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 5,
+        "port": 0
+      },
+      "to": {
+        "node": 7,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 6,
+        "port": 0
+      },
+      "to": {
+        "node": 7,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 7,
+        "port": 0
+      },
+      "to": {
+        "node": 11,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 8,
+        "port": 0
+      },
+      "to": {
+        "node": 10,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 9,
+        "port": 0
+      },
+      "to": {
+        "node": 10,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 10,
+        "port": 0
+      },
+      "to": {
+        "node": 11,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 11,
+        "port": 0
+      },
+      "to": {
+        "node": 13,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 12,
+        "port": 0
+      },
+      "to": {
+        "node": 13,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 13,
+        "port": 0
+      },
+      "to": {
+        "node": 15,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 14,
+        "port": 0
+      },
+      "to": {
+        "node": 15,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 15,
+        "port": 0
+      },
+      "to": {
+        "node": 16,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 16,
+        "port": 0
+      },
+      "to": {
+        "node": 2,
+        "port": 0
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 100,
+      "kind": "comment",
+      "pos": [
+        -128,
+        16
+      ],
+      "size": [
+        760,
+        128
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "c0 = (steps, light steps, coverage, density).\nc1 = (wind x, wind y, time, debug).\nSet debug to 1 for the cost heatmap.\nc2 = (sun direction, intensity).\nc3 = (cloud tint, phase g).",
+      "z": 0
+    },
+    {
+      "id": 101,
+      "kind": "comment",
+      "pos": [
+        240,
+        -208
+      ],
+      "size": [
+        620,
+        96
+      ],
+      "color": [
+        0.25,
+        0.44999998807907104,
+        0.75,
+        1
+      ],
+      "text": "The light march is the expensive part.\nEvery volume step runs one extra density sample per light step.\nDrop light steps to 0 and the clouds flatten out.",
+      "z": 0
+    }
+  ]
+}

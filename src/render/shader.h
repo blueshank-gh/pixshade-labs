@@ -49,6 +49,13 @@ namespace psl
         std::string pixel_profile = "ps_3_0";
     };
 
+    enum class ShaderExportFormat
+    {
+        Cso,
+        Vcs,
+        Asm,
+    };
+
     struct ConstantInfo
     {
         std::string name;
@@ -110,6 +117,7 @@ namespace psl
 
         bool compile(const std::string& logical, IDirect3DDevice9* device, std::string& error);
         bool compile_all(IDirect3DDevice9* device, std::vector<std::string>& failures);
+        bool export_compiled(const std::string& logical, ShaderExportFormat format, const std::string& path, std::string& error);
 
         std::vector<std::string> poll_changes();
         std::string take_include_error();

@@ -1,0 +1,31 @@
+{
+  "id": "default",
+  "label": "Volumetric Clouds",
+  "pixel": "terrain_ps30",
+  "vertex": "terrain_vs30",
+  "surface": "terrain",
+  "camera": {
+    "target": [ 0, 0, 500 ],
+    "yaw": -90,
+    "pitch": 20,
+    "distance": 1000,
+    "fov": 62,
+    "near": 1,
+    "far": 6000
+  },
+  "render": {
+    "blend": "opaque",
+    "cull": "back",
+    "depth_test": true,
+    "depth_write": true,
+    "wireframe": false,
+    "clear_color": [ 0.03, 0.04, 0.06 ]
+  },
+  "surface_params": {
+    "auto_model_translation": false
+  },
+  "pixel_registers": {},
+  "vertex_registers": {},
+  "samplers": {},
+  "animations": []
+}

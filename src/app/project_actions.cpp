@@ -82,6 +82,7 @@ namespace psl
         project_error.clear();
 
         project_root = project.root();
+        editor.set_project_root(project_root);
         shaders_directory = library.roots_summary();
         captures_directory = project.captures_directory();
         state_path = options.state_path.empty() ? project.state_path() : options.state_path;
@@ -106,6 +107,9 @@ namespace psl
         explorer = ProjectExplorer{};
         explorer_loaded = false;
         explorer_selection.clear();
+        explorer_selections.clear();
+        shader_selections.clear();
+        shader_selection_anchor.clear();
         library_tab = 0;
         panel_visible.fill(true);
         panel_visible[static_cast<int>(PanelId::CodeEditor)] = false;
@@ -414,6 +418,9 @@ namespace psl
         explorer = ProjectExplorer{};
         explorer_loaded = false;
         explorer_selection.clear();
+        explorer_selections.clear();
+        shader_selections.clear();
+        shader_selection_anchor.clear();
         library_tab = 0;
         project.close();
         scenarios.clear();

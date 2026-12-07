@@ -1,0 +1,260 @@
+{
+  "schema": 3,
+  "kind": "scene",
+  "name": "volumetric-clouds-scene",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "scene.terrain",
+      "pos": [
+        80,
+        72
+      ],
+      "params": {
+        "size": 2600,
+        "grid": 128,
+        "height": 70,
+        "frequency": 0.0035,
+        "seed": 12,
+        "amount": 0.85,
+        "cover": 0.9,
+        "depth": 8,
+        "vertex_light": false
+      }
+    },
+    {
+      "id": 2,
+      "type": "scene.primitive",
+      "pos": [
+        80,
+        224
+      ],
+      "params": {
+        "surface": "object",
+        "size": 5000,
+        "grid": 1
+      }
+    },
+    {
+      "id": 3,
+      "type": "scene.object",
+      "pos": [
+        320,
+        72
+      ],
+      "params": {
+        "material": "terrain",
+        "surface": "terrain",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "scene.object",
+      "pos": [
+        320,
+        224
+      ],
+      "params": {
+        "material": "clouds",
+        "surface": "object",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "scene.group",
+      "pos": [
+        560,
+        120
+      ],
+      "params": {}
+    },
+    {
+      "id": 6,
+      "type": "scene.sun",
+      "pos": [
+        556,
+        328
+      ],
+      "params": {
+        "azimuth": -55,
+        "elevation": 12,
+        "color": [
+          1,
+          0.92,
+          0.78,
+          1
+        ],
+        "intensity": 1.5
+      }
+    },
+    {
+      "id": 7,
+      "type": "scene.ambient",
+      "pos": [
+        556,
+        392
+      ],
+      "params": {
+        "color": [
+          0.22,
+          0.28,
+          0.4,
+          1
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "scene.output",
+      "pos": [
+        840,
+        160
+      ],
+      "params": {}
+    }
+  ],
+  "links": [
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 2,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 0
+      },
+      "to": {
+        "node": 5,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 5,
+        "port": 0
+      },
+      "to": {
+        "node": 8,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 6,
+        "port": 0
+      },
+      "to": {
+        "node": 8,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 7,
+        "port": 0
+      },
+      "to": {
+        "node": 8,
+        "port": 2
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 100,
+      "kind": "comment",
+      "pos": [
+        80,
+        -32
+      ],
+      "size": [
+        720,
+        110
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "Terrain is drawn first.\nThe large box is a sky shell: the object material culls front faces, so the camera sees the inside back faces and the pixel shader raymarches clouds along the eye ray.",
+      "z": 0
+    },
+    {
+      "id": 101,
+      "kind": "comment",
+      "pos": [
+        560,
+        464
+      ],
+      "size": [
+        520,
+        110
+      ],
+      "color": [
+        0.25,
+        0.44999998807907104,
+        0.75,
+        1
+      ],
+      "text": "The sun and ambient nodes feed the object vertex constants.\nThe cloud and terrain graphs also repeat the sun vector in c2 and c0 so the pixel stage can shade with it.",
+      "z": 0
+    }
+  ]
+}

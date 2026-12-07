@@ -387,8 +387,8 @@ namespace psl
 
         bool explorer_editable_extension(const std::string& extension)
         {
-            static const std::set<std::string> editable = { ".hlsl", ".hlsli", ".fx",   ".h",  ".hpp", ".c",  ".cpp",
-                                                            ".cc",   ".lua",   ".json", ".md", ".txt", ".ini" };
+            static const std::set<std::string> editable = { ".hlsl", ".hlsli", ".fx",   ".h",  ".hpp", ".c",   ".cpp",
+                                                            ".cc",   ".lua",   ".json", ".md", ".txt", ".ini", ".asm" };
             return editable.find(extension) != editable.end();
         }
 
@@ -418,7 +418,7 @@ namespace psl
             {
                 return "config";
             }
-            if (extension == ".txt" || extension == ".md")
+            if (extension == ".txt" || extension == ".md" || extension == ".asm")
             {
                 return "text";
             }

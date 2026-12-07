@@ -12,6 +12,7 @@ namespace psl
     std::string path_join(const std::string& a, const std::string& b);
     std::string absolute_path(const std::string& path);
     std::string normalized_path(const std::string& path);
+    std::string project_relative_path(const std::string& root, const std::string& path);
     std::string lowercase(std::string value);
     std::string file_name(const std::string& path);
     std::string file_stem(const std::string& path);

@@ -40,6 +40,8 @@ namespace
         bool verify = false;
         bool list = false;
         bool reload_test = false;
+        std::string export_dir;
+        std::string export_format = "cso";
         std::string dump_noise;
         bool version = false;
         bool help = false;
@@ -94,6 +96,8 @@ namespace
             "  --shaders <dir>      legacy shader directory for verify/list/reload-test\n"
             "  --verify             verify shaders, scenarios, graphs, and materials, then exit\n"
             "  --list               list discovered shaders and exit\n"
+            "  --export <dir>       export every shader to a directory and exit\n"
+            "  --export-format <f>  export format: cso, vcs, or asm (default cso)\n"
             "  --reload-test        exercise shader polling, recompilation, and nested includes\n"
             "  --dump-noise <png>   write the procedural cloud noise and exit\n"
             "  --run-seconds <n>    close the interactive app after n seconds\n"
@@ -182,6 +186,22 @@ namespace
             else if (argument == "--list")
             {
                 result.list = true;
+            }
+            else if (argument == "--export")
+            {
+                if (!need_value(result.export_dir) || result.export_dir.empty())
+                {
+                    result.valid = false;
+                    result.error = "--export requires a directory";
+                }
+            }
+            else if (argument == "--export-format")
+            {
+                if (!need_value(result.export_format) || result.export_format.empty())
+                {
+                    result.valid = false;
+                    result.error = "--export-format requires cso, vcs, or asm";
+                }
             }
             else if (argument == "--reload-test")
             {
@@ -488,6 +508,80 @@ namespace
             return 1;
         }
         return psl::run_verification(options, project, library, label, list_only);
+    }
+
+    const char* export_extension(psl::ShaderExportFormat format)
+    {
+        switch (format)
+        {
+            case psl::ShaderExportFormat::Vcs:
+                return ".vcs";
+            case psl::ShaderExportFormat::Asm:
+                return ".asm";
+            default:
+                return ".cso";
+        }
+    }
+
+    int run_export(const psl::AppOptions& options, const std::string& directory, const std::string& format_text)
+    {
+        psl::ShaderExportFormat format;
+        if (format_text == "cso")
+        {
+            format = psl::ShaderExportFormat::Cso;
+        }
+        else if (format_text == "vcs")
+        {
+            format = psl::ShaderExportFormat::Vcs;
+        }
+        else if (format_text == "asm")
+        {
+            format = psl::ShaderExportFormat::Asm;
+        }
+        else
+        {
+            std::printf("unknown export format: %s\n", format_text.c_str());
+            return 2;
+        }
+
+        psl::Project project;
+        psl::ShaderLibrary library;
+        std::string label;
+        std::string error;
+        if (!initialize_library_for_options(options, project, library, label, error))
+        {
+            std::printf("%s\n", error.c_str());
+            return 1;
+        }
+
+        std::error_code code;
+        std::filesystem::create_directories(directory, code);
+        if (code)
+        {
+            std::printf("could not create %s: %s\n", directory.c_str(), code.message().c_str());
+            return 1;
+        }
+
+        std::vector<std::string> names = library.all_shaders();
+        std::sort(names.begin(), names.end());
+        int exported = 0;
+        int failed = 0;
+        for (const std::string& name : names)
+        {
+            const std::string path = psl::path_join(directory, name + export_extension(format));
+            if (library.export_compiled(name, format, path, error))
+            {
+                ++exported;
+                std::printf("exported %s\n", path.c_str());
+            }
+            else
+            {
+                ++failed;
+                std::printf("failed %s: %s\n", name.c_str(), error.c_str());
+            }
+        }
+        std::printf("exported %d of %d shader(s) to %s\n", exported, exported + failed, psl::absolute_path(directory).c_str());
+        return failed == 0 ? 0 : 1;
     }
 
     int run_reload_test(const psl::AppOptions& options)
@@ -878,6 +972,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         ensure_console();
         std::printf("%s\n", command.error.c_str());
         return 2;
+    }
+    if (!command.export_dir.empty())
+    {
+        ensure_console();
+        return run_export(command.options, command.export_dir, command.export_format);
     }
     if (command.verify || command.list)
     {

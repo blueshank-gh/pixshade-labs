@@ -639,6 +639,67 @@ namespace psl
             return entry.path == metadata.path && entry.entry_point == metadata.entry && entry.stage == metadata.stage
                 && entry.profile == metadata.profile && entry.macros == metadata.macros;
         }
+
+        bool compile_bytecode(
+            const ShaderLibraryConfig& config, const ShaderEntry& entry, ComPtr<ID3DBlob>& bytecode, std::vector<std::string>* dependencies,
+            std::string* include_error, std::string& error)
+        {
+            std::string source;
+            if (!read_text_file(entry.path, source, error))
+            {
+                return false;
+            }
+
+            MacroList macros = macros_for_profile(entry.profile, entry.macros);
+            IncludeHandler include_handler(config.roots, config.include_roots, config.exclude, config.recursive_includes, entry.path, source.data());
+            ComPtr<ID3DBlob> errors;
+
+            const UINT flags = D3DCOMPILE_PACK_MATRIX_ROW_MAJOR | D3DCOMPILE_OPTIMIZATION_LEVEL1 | D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
+            const HRESULT result = D3DCompile(
+                source.data(), source.size(), entry.path.c_str(), macros.macros.data(), &include_handler, entry.entry_point.c_str(),
+                entry.profile.c_str(), flags, 0, &bytecode, &errors);
+
+            if (dependencies)
+            {
+                *dependencies = include_handler.dependencies();
+                dependencies->push_back(absolute_path(entry.path));
+                std::sort(dependencies->begin(), dependencies->end());
+                dependencies->erase(std::unique(dependencies->begin(), dependencies->end()), dependencies->end());
+            }
+            if (include_error)
+            {
+                *include_error = include_handler.include_error();
+            }
+
+            if (FAILED(result) || !bytecode)
+            {
+                if (errors && errors->GetBufferSize() > 0)
+                {
+                    error.assign(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize());
+                }
+                else if (!include_handler.include_error().empty())
+                {
+                    error = include_handler.include_error();
+                }
+                else
+                {
+                    error = "compile failed with " + hresult_text(result);
+                }
+                return false;
+            }
+            return true;
+        }
+
+        void append_u32(std::string& out, uint32_t value)
+        {
+            const char bytes[4] = {
+                static_cast<char>(value & 0xFF),
+                static_cast<char>((value >> 8) & 0xFF),
+                static_cast<char>((value >> 16) & 0xFF),
+                static_cast<char>((value >> 24) & 0xFF),
+            };
+            out.append(bytes, sizeof(bytes));
+        }
     } // namespace
 
     bool ShaderLibrary::initialize(const ShaderLibraryConfig& config, std::string& error)
@@ -949,67 +1010,22 @@ namespace psl
         auto started = std::chrono::steady_clock::now();
         include_error_.clear();
 
-        std::string source;
-        std::string error;
-        if (!read_text_file(entry.path, source, error))
-        {
-            entry.error = error;
-            entry.compiled = false;
-            entry.pending = false;
-            if (entry.stage == ShaderStage::Pixel)
-            {
-                entry.pixel_shader.Reset();
-            }
-            else
-            {
-                entry.vertex_shader.Reset();
-            }
-            return false;
-        }
-
-        MacroList macros = macros_for_profile(entry.profile, entry.macros);
-        IncludeHandler include_handler(config_.roots, config_.include_roots, config_.exclude, config_.recursive_includes, entry.path, source.data());
-        ComPtr<ID3DBlob> bytecode;
-        ComPtr<ID3DBlob> errors;
-
-        UINT flags = D3DCOMPILE_PACK_MATRIX_ROW_MAJOR | D3DCOMPILE_OPTIMIZATION_LEVEL1 | D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
-
-        HRESULT result = D3DCompile(
-            source.data(), source.size(), entry.path.c_str(), macros.macros.data(), &include_handler, entry.entry_point.c_str(),
-            entry.profile.c_str(), flags, 0, &bytecode, &errors);
-
-        entry.dependencies = include_handler.dependencies();
-        entry.dependencies.push_back(absolute_path(entry.path));
-        std::sort(entry.dependencies.begin(), entry.dependencies.end());
-        entry.dependencies.erase(std::unique(entry.dependencies.begin(), entry.dependencies.end()), entry.dependencies.end());
-
-        std::map<std::string, uint64_t> stamps;
-        for (const std::string& dependency : entry.dependencies)
-        {
-            stamps[normalized_path(dependency)] = file_stamp(dependency);
-        }
-
         auto finish = [&]() {
             auto elapsed = std::chrono::steady_clock::now() - started;
             entry.compile_ms = std::chrono::duration<double, std::milli>(elapsed).count();
             entry.pending = false;
         };
 
-        if (FAILED(result) || !bytecode)
+        ComPtr<ID3DBlob> bytecode;
+        std::string error;
+        std::string include_error;
+        if (!compile_bytecode(config_, entry, bytecode, &entry.dependencies, &include_error, error))
         {
-            if (errors && errors->GetBufferSize() > 0)
+            if (!include_error.empty() && error == include_error)
             {
-                entry.error.assign(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize());
+                include_error_ = include_error;
             }
-            else if (!include_handler.include_error().empty())
-            {
-                entry.error = include_handler.include_error();
-                include_error_ = include_handler.include_error();
-            }
-            else
-            {
-                entry.error = "compile failed with " + hresult_text(result);
-            }
+            entry.error = error;
             for (const std::string& dependency : entry.dependencies)
             {
                 entry.dependency_stamps[normalized_path(dependency)] = file_stamp(dependency);
@@ -1026,6 +1042,12 @@ namespace psl
             }
             finish();
             return false;
+        }
+
+        std::map<std::string, uint64_t> stamps;
+        for (const std::string& dependency : entry.dependencies)
+        {
+            stamps[normalized_path(dependency)] = file_stamp(dependency);
         }
 
         std::vector<ConstantInfo> constants;
@@ -1101,6 +1123,86 @@ namespace psl
             }
         }
         return failures.empty();
+    }
+
+    bool ShaderLibrary::export_compiled(const std::string& logical, ShaderExportFormat format, const std::string& path, std::string& error)
+    {
+        ShaderEntry* entry = find(logical);
+        if (!entry)
+        {
+            error = "unknown shader: " + logical;
+            return false;
+        }
+
+        ComPtr<ID3DBlob> bytecode;
+        if (!compile_bytecode(config_, *entry, bytecode, nullptr, nullptr, error))
+        {
+            return false;
+        }
+
+        const char* data = static_cast<const char*>(bytecode->GetBufferPointer());
+        const std::size_t size = bytecode->GetBufferSize();
+
+        if (format == ShaderExportFormat::Cso)
+        {
+            return write_text_file(path, std::string(data, size), error);
+        }
+
+        if (format == ShaderExportFormat::Asm)
+        {
+            ComPtr<ID3DBlob> listing;
+            const HRESULT result = D3DDisassemble(data, size, 0, nullptr, &listing);
+            if (FAILED(result) || !listing)
+            {
+                error = "disassembly failed with " + hresult_text(result);
+                return false;
+            }
+            std::size_t text_size = listing->GetBufferSize();
+            if (text_size > 0 && static_cast<const char*>(listing->GetBufferPointer())[text_size - 1] == '\0')
+            {
+                --text_size;
+            }
+            return write_text_file(path, std::string(static_cast<const char*>(listing->GetBufferPointer()), text_size), error);
+        }
+
+        constexpr uint32_t kSentinel = 0xFFFFFFFFu;
+        constexpr uint32_t kUncompressedBlock = 0x80000000u;
+        const uint32_t combo_size = static_cast<uint32_t>(size);
+
+        std::string out;
+        append_u32(out, 6);
+        append_u32(out, 1);
+        append_u32(out, 1);
+        append_u32(out, 0);
+        append_u32(out, 0);
+        append_u32(out, 2);
+        append_u32(out, 0);
+
+        const std::size_t dictionary_offset = out.size();
+        append_u32(out, 0);
+        append_u32(out, 0);
+        append_u32(out, kSentinel);
+        append_u32(out, 0);
+        append_u32(out, 0);
+
+        const uint32_t combo_offset = static_cast<uint32_t>(out.size());
+        append_u32(out, kUncompressedBlock | (8u + combo_size));
+        append_u32(out, 0);
+        append_u32(out, combo_size);
+        out.append(data, size);
+        append_u32(out, kSentinel);
+
+        const uint32_t end_offset = static_cast<uint32_t>(out.size());
+        auto patch_u32 = [&out](std::size_t offset, uint32_t value) {
+            out[offset + 0] = static_cast<char>(value & 0xFF);
+            out[offset + 1] = static_cast<char>((value >> 8) & 0xFF);
+            out[offset + 2] = static_cast<char>((value >> 16) & 0xFF);
+            out[offset + 3] = static_cast<char>((value >> 24) & 0xFF);
+        };
+        patch_u32(dictionary_offset + 4, combo_offset);
+        patch_u32(dictionary_offset + 12, end_offset);
+
+        return write_text_file(path, out, error);
     }
 
     std::vector<std::string> ShaderLibrary::poll_changes()

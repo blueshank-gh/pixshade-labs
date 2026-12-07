@@ -1,0 +1,31 @@
+{
+  "id": "default",
+  "label": "Raymarch Basics",
+  "pixel": "raymarch_basics_ps30",
+  "vertex": "raymarch_vs30",
+  "surface": "object",
+  "camera": {
+    "target": [ 0, 0, 1.05 ],
+    "yaw": 90,
+    "pitch": -5,
+    "distance": 6.5,
+    "fov": 55,
+    "near": 0.1,
+    "far": 600
+  },
+  "render": {
+    "blend": "opaque",
+    "cull": "front",
+    "depth_test": false,
+    "depth_write": false,
+    "wireframe": false,
+    "clear_color": [ 0.010, 0.012, 0.020 ]
+  },
+  "surface_params": {
+    "auto_model_translation": false
+  },
+  "pixel_registers": {},
+  "vertex_registers": {},
+  "samplers": {},
+  "animations": []
+}
