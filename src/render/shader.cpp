@@ -3,9 +3,11 @@
 #include "data/util.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <d3d11shader.h>
 #include <d3dcompiler.h>
 #include <deque>
 #include <filesystem>
@@ -225,6 +227,94 @@ namespace psl
             return true;
         }
 
+        std::string shader_input_type_prefix(D3D_SHADER_INPUT_TYPE type)
+        {
+            switch (type)
+            {
+                case D3D_SIT_CBUFFER:
+                case D3D_SIT_TBUFFER:
+                    return "b";
+                case D3D_SIT_TEXTURE:
+                case D3D_SIT_STRUCTURED:
+                case D3D_SIT_BYTEADDRESS:
+                    return "t";
+                case D3D_SIT_SAMPLER:
+                    return "s";
+                case D3D_SIT_UAV_RWTYPED:
+                case D3D_SIT_UAV_RWSTRUCTURED:
+                case D3D_SIT_UAV_RWBYTEADDRESS:
+                case D3D_SIT_UAV_APPEND_STRUCTURED:
+                case D3D_SIT_UAV_CONSUME_STRUCTURED:
+                case D3D_SIT_UAV_RWSTRUCTURED_WITH_COUNTER:
+                    return "u";
+            }
+            return "?";
+        }
+
+        bool reflect_shader_blob(
+            const std::vector<uint8_t>& bytecode, std::vector<SamplerInfo>& samplers, std::vector<ConstantBufferInfo>& constant_buffers,
+            std::vector<ResourceBindingInfo>& resource_bindings)
+        {
+            ComPtr<ID3D11ShaderReflection> reflector;
+            const HRESULT result = D3DReflect(
+                bytecode.data(), bytecode.size(), __uuidof(ID3D11ShaderReflection), reinterpret_cast<void**>(reflector.GetAddressOf()));
+            if (FAILED(result) || !reflector)
+            {
+                return false;
+            }
+
+            D3D11_SHADER_DESC desc{};
+            if (FAILED(reflector->GetDesc(&desc)))
+            {
+                return false;
+            }
+
+            std::map<std::string, int> cbuffer_binds;
+            for (UINT index = 0; index < desc.BoundResources; ++index)
+            {
+                D3D11_SHADER_INPUT_BIND_DESC binding{};
+                if (FAILED(reflector->GetResourceBindingDesc(index, &binding)) || !binding.Name)
+                {
+                    continue;
+                }
+                const std::string prefix = shader_input_type_prefix(binding.Type);
+                if (prefix == "b")
+                {
+                    cbuffer_binds[binding.Name] = static_cast<int>(binding.BindPoint);
+                }
+                else if (prefix == "s")
+                {
+                    samplers.push_back(SamplerInfo{ binding.Name, static_cast<int>(binding.BindPoint) });
+                }
+                ResourceBindingInfo info;
+                info.name = binding.Name;
+                info.bind_point = static_cast<int>(binding.BindPoint);
+                info.type = prefix;
+                resource_bindings.push_back(std::move(info));
+            }
+
+            for (UINT index = 0; index < desc.ConstantBuffers; ++index)
+            {
+                ID3D11ShaderReflectionConstantBuffer* buffer = reflector->GetConstantBufferByIndex(index);
+                if (!buffer)
+                {
+                    continue;
+                }
+                D3D11_SHADER_BUFFER_DESC buffer_desc{};
+                if (FAILED(buffer->GetDesc(&buffer_desc)) || !buffer_desc.Name)
+                {
+                    continue;
+                }
+                ConstantBufferInfo info;
+                info.name = buffer_desc.Name;
+                info.size_bytes = static_cast<int>(buffer_desc.Size);
+                auto bind = cbuffer_binds.find(info.name);
+                info.bind_point = bind == cbuffer_binds.end() ? -1 : bind->second;
+                constant_buffers.push_back(std::move(info));
+            }
+            return true;
+        }
+
         std::string replace_separators(std::string value)
         {
             std::replace(value.begin(), value.end(), '\\', '/');
@@ -365,7 +455,33 @@ namespace psl
         MacroList macros_for_profile(const std::string& profile, const std::map<std::string, std::string>& custom)
         {
             MacroList list;
-            if (profile == "ps_3_0")
+            if (profile == "ps_5_1")
+            {
+                list.add("SHADER_MODEL_PS_5_1", "1");
+            }
+            else if (profile == "ps_5_0")
+            {
+                list.add("SHADER_MODEL_PS_5_0", "1");
+            }
+            else if (profile == "ps_4_1")
+            {
+                list.add("SHADER_MODEL_PS_4_1", "1");
+            }
+            else if (profile == "ps_4_0_level_9_3")
+            {
+                list.add("SHADER_MODEL_PS_4_0", "1");
+                list.add("SHADER_MODEL_PS_4_0_LEVEL_9", "1");
+            }
+            else if (profile == "ps_4_0_level_9_1")
+            {
+                list.add("SHADER_MODEL_PS_4_0", "1");
+                list.add("SHADER_MODEL_PS_4_0_LEVEL_9", "1");
+            }
+            else if (profile == "ps_4_0")
+            {
+                list.add("SHADER_MODEL_PS_4_0", "1");
+            }
+            else if (profile == "ps_3_0")
             {
                 list.add("SHADER_MODEL_PS_3_0", "1");
             }
@@ -378,6 +494,32 @@ namespace psl
             {
                 list.add("SHADER_MODEL_PS_2_0", "1");
             }
+            else if (profile == "vs_5_1")
+            {
+                list.add("SHADER_MODEL_VS_5_1", "1");
+            }
+            else if (profile == "vs_5_0")
+            {
+                list.add("SHADER_MODEL_VS_5_0", "1");
+            }
+            else if (profile == "vs_4_1")
+            {
+                list.add("SHADER_MODEL_VS_4_1", "1");
+            }
+            else if (profile == "vs_4_0_level_9_3")
+            {
+                list.add("SHADER_MODEL_VS_4_0", "1");
+                list.add("SHADER_MODEL_VS_4_0_LEVEL_9", "1");
+            }
+            else if (profile == "vs_4_0_level_9_1")
+            {
+                list.add("SHADER_MODEL_VS_4_0", "1");
+                list.add("SHADER_MODEL_VS_4_0_LEVEL_9", "1");
+            }
+            else if (profile == "vs_4_0")
+            {
+                list.add("SHADER_MODEL_VS_4_0", "1");
+            }
             else if (profile == "vs_3_0")
             {
                 list.add("SHADER_MODEL_VS_3_0", "1");
@@ -385,6 +527,10 @@ namespace psl
             else if (profile == "vs_2_0")
             {
                 list.add("SHADER_MODEL_VS_2_0", "1");
+            }
+            else if (profile == "vs_1_1")
+            {
+                list.add("SHADER_MODEL_VS_1_1", "1");
             }
             for (const auto& [name, value] : custom)
             {
@@ -640,6 +786,72 @@ namespace psl
                 && entry.profile == metadata.profile && entry.macros == metadata.macros;
         }
 
+        bool is_fundamental_type(const std::string& type)
+        {
+            static const char* names[] = {
+                "void",     "bool",      "int",    "uint",   "dword",  "half",   "float", "double", "min16float", "min10float", "min16int",
+                "min12int", "min16uint", "float1", "float2", "float3", "float4", "int1",  "int2",   "int3",       "int4",       "uint1",
+                "uint2",    "uint3",     "uint4",  "bool1",  "bool2",  "bool3",  "bool4", "half1",  "half2",      "half3",      "half4",
+            };
+            for (const char* name : names)
+            {
+                if (type == name)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void inject_pixel_position_input(std::string& source, const std::string& entry)
+        {
+            if (source.find("SV_POSITION") != std::string::npos)
+            {
+                return;
+            }
+            const std::string needle = entry + "(";
+            size_t search = 0;
+            while ((search = source.find(needle, search)) != std::string::npos)
+            {
+                size_t cursor = search + needle.size();
+                while (cursor < source.size() && std::isspace(static_cast<unsigned char>(source[cursor])) != 0)
+                {
+                    ++cursor;
+                }
+                if (source.compare(cursor, 5, "const") == 0)
+                {
+                    cursor += 5;
+                    while (cursor < source.size() && std::isspace(static_cast<unsigned char>(source[cursor])) != 0)
+                    {
+                        ++cursor;
+                    }
+                }
+                const size_t begin = cursor;
+                while (cursor < source.size() && (std::isalnum(static_cast<unsigned char>(source[cursor])) != 0 || source[cursor] == '_'))
+                {
+                    ++cursor;
+                }
+                if (cursor > begin)
+                {
+                    const std::string type = source.substr(begin, cursor - begin);
+                    if (!is_fundamental_type(type))
+                    {
+                        const size_t struct_position = source.find("struct " + type);
+                        if (struct_position != std::string::npos)
+                        {
+                            const size_t brace = source.find('{', struct_position);
+                            if (brace != std::string::npos)
+                            {
+                                source.insert(brace + 1, "\n    float4 psl_position : SV_POSITION;");
+                                return;
+                            }
+                        }
+                    }
+                }
+                search += needle.size();
+            }
+        }
+
         bool compile_bytecode(
             const ShaderLibraryConfig& config, const ShaderEntry& entry, ComPtr<ID3DBlob>& bytecode, std::vector<std::string>* dependencies,
             std::string* include_error, std::string& error)
@@ -650,11 +862,62 @@ namespace psl
                 return false;
             }
 
+            if ((config.api == GraphicsApi::D3d11 || config.api == GraphicsApi::D3d12) && entry.stage == ShaderStage::Pixel)
+            {
+                inject_pixel_position_input(source, entry.entry_point);
+            }
+
             MacroList macros = macros_for_profile(entry.profile, entry.macros);
             IncludeHandler include_handler(config.roots, config.include_roots, config.exclude, config.recursive_includes, entry.path, source.data());
             ComPtr<ID3DBlob> errors;
 
-            const UINT flags = D3DCOMPILE_PACK_MATRIX_ROW_MAJOR | D3DCOMPILE_OPTIMIZATION_LEVEL1 | D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
+            UINT flags = config.options.column_major ? D3DCOMPILE_PACK_MATRIX_COLUMN_MAJOR : D3DCOMPILE_PACK_MATRIX_ROW_MAJOR;
+            switch (config.options.optimization)
+            {
+                case 0:
+                    flags |= D3DCOMPILE_OPTIMIZATION_LEVEL0;
+                    break;
+                case 2:
+                    flags |= D3DCOMPILE_OPTIMIZATION_LEVEL2;
+                    break;
+                case 3:
+                    flags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
+                    break;
+                default:
+                    flags |= D3DCOMPILE_OPTIMIZATION_LEVEL1;
+                    break;
+            }
+            if (config.options.debug_info)
+            {
+                flags |= D3DCOMPILE_DEBUG;
+            }
+            if (config.options.warnings_as_errors)
+            {
+                flags |= D3DCOMPILE_WARNINGS_ARE_ERRORS;
+            }
+            if (config.options.ieee_strict)
+            {
+                flags |= D3DCOMPILE_IEEE_STRICTNESS;
+            }
+            if (!shader_profile_is_sm4_plus(entry.profile))
+            {
+                if (config.options.avoid_flow_control)
+                {
+                    flags |= D3DCOMPILE_AVOID_FLOW_CONTROL;
+                }
+                if (config.options.prefer_flow_control)
+                {
+                    flags |= D3DCOMPILE_PREFER_FLOW_CONTROL;
+                }
+                if (config.options.partial_precision)
+                {
+                    flags |= D3DCOMPILE_PARTIAL_PRECISION;
+                }
+            }
+            if (!shader_profile_is_sm4_plus(entry.profile) || config.dx9_compatibility)
+            {
+                flags |= D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
+            }
             const HRESULT result = D3DCompile(
                 source.data(), source.size(), entry.path.c_str(), macros.macros.data(), &include_handler, entry.entry_point.c_str(),
                 entry.profile.c_str(), flags, 0, &bytecode, &errors);
@@ -937,7 +1200,7 @@ namespace psl
         {
             if (!summary.empty())
             {
-                summary += "; ";
+                summary += ", ";
             }
             summary += root;
         }
@@ -1052,13 +1315,22 @@ namespace psl
 
         std::vector<ConstantInfo> constants;
         std::vector<SamplerInfo> samplers;
+        std::vector<ConstantBufferInfo> constant_buffers;
+        std::vector<ResourceBindingInfo> resource_bindings;
         const uint8_t* data = static_cast<const uint8_t*>(bytecode->GetBufferPointer());
         std::vector<uint8_t> bytes(data, data + bytecode->GetBufferSize());
-        parse_constant_table(bytes, constants, samplers);
+        if (shader_profile_is_sm4_plus(entry.profile))
+        {
+            reflect_shader_blob(bytes, samplers, constant_buffers, resource_bindings);
+        }
+        else
+        {
+            parse_constant_table(bytes, constants, samplers);
+        }
 
         ComPtr<IDirect3DPixelShader9> new_pixel;
         ComPtr<IDirect3DVertexShader9> new_vertex;
-        if (device)
+        if (device && !shader_profile_is_sm4_plus(entry.profile))
         {
             HRESULT create_result = E_FAIL;
             if (entry.stage == ShaderStage::Pixel)
@@ -1102,7 +1374,10 @@ namespace psl
 
         entry.constants = std::move(constants);
         entry.samplers = std::move(samplers);
+        entry.constant_buffers = std::move(constant_buffers);
+        entry.resource_bindings = std::move(resource_bindings);
         entry.dependency_stamps = std::move(stamps);
+        entry.bytecode = bytes;
         entry.byte_count = bytecode->GetBufferSize();
         entry.error.clear();
         entry.compiled = true;
@@ -1163,6 +1438,12 @@ namespace psl
                 --text_size;
             }
             return write_text_file(path, std::string(static_cast<const char*>(listing->GetBufferPointer()), text_size), error);
+        }
+
+        if (shader_profile_is_sm4_plus(entry->profile))
+        {
+            error = "vcs export is only valid for Direct3D 9 shader models";
+            return false;
         }
 
         constexpr uint32_t kSentinel = 0xFFFFFFFFu;

@@ -7,7 +7,7 @@
       "id": 1,
       "type": "scene.sphere",
       "pos": [
-        92,
+        -504,
         72
       ],
       "params": {
@@ -20,7 +20,7 @@
       "id": 3,
       "type": "scene.object",
       "pos": [
-        300,
+        -296,
         72
       ],
       "params": {
@@ -47,7 +47,7 @@
       "id": 4,
       "type": "scene.sphere",
       "pos": [
-        92,
+        -504,
         152
       ],
       "params": {
@@ -60,7 +60,7 @@
       "id": 6,
       "type": "scene.object",
       "pos": [
-        300,
+        -296,
         152
       ],
       "params": {
@@ -87,7 +87,7 @@
       "id": 7,
       "type": "scene.sphere",
       "pos": [
-        92,
+        -504,
         232
       ],
       "params": {
@@ -100,7 +100,7 @@
       "id": 9,
       "type": "scene.object",
       "pos": [
-        300,
+        -296,
         232
       ],
       "params": {
@@ -127,7 +127,7 @@
       "id": 10,
       "type": "scene.group",
       "pos": [
-        540,
+        -56,
         72
       ],
       "params": {}
@@ -136,7 +136,7 @@
       "id": 11,
       "type": "scene.output",
       "pos": [
-        824,
+        228,
         180
       ],
       "params": {}
@@ -145,7 +145,7 @@
       "id": 12,
       "type": "scene.sun",
       "pos": [
-        508,
+        -88,
         280
       ],
       "params": {
@@ -164,7 +164,7 @@
       "id": 13,
       "type": "scene.ambient",
       "pos": [
-        508,
+        -88,
         344
       ],
       "params": {
@@ -180,7 +180,7 @@
       "id": 2,
       "type": "post.stage",
       "pos": [
-        508,
+        -88,
         408
       ],
       "params": {
@@ -295,8 +295,8 @@
       "id": 14,
       "kind": "comment",
       "pos": [
-        96,
-        -32
+        -500,
+        -80
       ],
       "size": [
         360,

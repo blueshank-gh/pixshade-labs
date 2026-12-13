@@ -28,7 +28,21 @@ namespace psl
         std::vector<uint8_t> pixels;
         int width = 0;
         int height = 0;
-        if (!renderer.capture(pixels, width, height, error))
+        if (graphics_api == GraphicsApi::D3d11 && d3d11_preview.available())
+        {
+            if (!d3d11_preview.capture(pixels, width, height, error))
+            {
+                return false;
+            }
+        }
+        else if (graphics_api == GraphicsApi::D3d12 && d3d12_preview.available())
+        {
+            if (!d3d12_preview.capture(pixels, width, height, error))
+            {
+                return false;
+            }
+        }
+        else if (!renderer.capture(pixels, width, height, error))
         {
             return false;
         }

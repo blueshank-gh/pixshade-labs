@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "name": "11 Multi Object D3D11",
+  "id": "d3d11-workflow",
+  "profile": "d3d11-sm5",
+  "target": {
+    "api": "d3d11",
+    "vs": "vs_4_0",
+    "ps": "ps_4_0",
+    "dx9Compatibility": false,
+    "optimization": 1,
+    "columnMajor": false,
+    "debugInfo": false,
+    "warningsAsErrors": false,
+    "ieeeStrict": false,
+    "avoidFlowControl": false,
+    "preferFlowControl": false,
+    "partialPrecision": false
+  },
+  "shaderRoots": [
+    "shaders"
+  ],
+  "includeRoots": [
+    "shaders"
+  ],
+  "recursiveDiscovery": true,
+  "recursiveIncludes": true,
+  "exclude": [
+    "captures",
+    ".psl",
+    "state"
+  ],
+  "discovery": [
+    {
+      "glob": "**/*_ps30.hlsl",
+      "stage": "ps",
+      "profile": "ps_4_0",
+      "entry": "main",
+      "macros": {}
+    },
+    {
+      "glob": "**/*_vs30.hlsl",
+      "stage": "vs",
+      "profile": "vs_4_0",
+      "entry": "main",
+      "macros": {}
+    }
+  ],
+  "scenarios": [
+    "scenarios"
+  ],
+  "defaultScenario": "default",
+  "sceneGraph": "graphs/scene.json",
+  "shaderGraphs": [
+    "graphs/red.json",
+    "graphs/green.json",
+    "graphs/blue.json",
+    "graphs/fogpost.json"
+  ],
+  "captures": "captures",
+  "state": ".psl/state.ini",
+  "assetRoots": [],
+  "scriptRoots": [],
+  "entries": []
+}

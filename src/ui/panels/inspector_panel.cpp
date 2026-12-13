@@ -62,28 +62,12 @@ namespace psl
             return used;
         }
 
-        bool is_auto_vertex_register(int index)
-        {
-            if (index >= 48 && index <= 57)
-            {
-                return false;
-            }
-            return index <= 216;
-        }
-
         void mark_state_if(bool changed, App& app)
         {
             if (changed)
             {
                 app.mark_state_dirty();
             }
-        }
-
-        std::string float_text(float value)
-        {
-            char buffer[64]{};
-            std::snprintf(buffer, sizeof(buffer), "%.4g", value);
-            return buffer;
         }
 
         std::map<int, std::string> constant_labels(const ShaderEntry* entry, int register_set)
@@ -316,6 +300,10 @@ namespace psl
                 edit.overrides.clear();
                 app.mark_state_dirty();
             }
+            if (app.workflow_enabled && vertex_stage)
+            {
+                ImGui::TextDisabled("Source vertex constants: add a Source Vertex Block node to the shader graph.");
+            }
 
             if (ImGui::BeginTable(
                     "##registers", 4,
@@ -355,88 +343,71 @@ namespace psl
                         ImGui::TextDisabled("*");
                     }
 
-                    bool auto_register = vertex_stage && is_auto_vertex_register(index);
                     auto override_it = edit.overrides.find(index);
                     bool overridden = override_it != edit.overrides.end();
 
                     ImGui::TableSetColumnIndex(1);
                     ImGui::SetNextItemWidth(-FLT_MIN);
-                    if (auto_register)
+                    Vec4 value = overridden ? override_it->second : edit.base[index];
+                    if (ImGui::DragFloat4("##value", &value.x, 0.002f, -FLT_MAX, FLT_MAX, "%.5g"))
                     {
-                        if (overridden)
-                        {
-                            mark_state_if(ImGui::DragFloat4("##value", &override_it->second.x, 0.002f, -FLT_MAX, FLT_MAX, "%.5g"), app);
-                        }
-                        else
-                        {
-                            Vec4 value = vertex_stage ? app.vs_registers[index] : app.ps_registers[index];
-                            ImGui::TextDisabled(
-                                "%s %s %s %s", float_text(value.x).c_str(), float_text(value.y).c_str(), float_text(value.z).c_str(),
-                                float_text(value.w).c_str());
-                        }
-                    }
-                    else
-                    {
-                        Vec4 value = overridden ? override_it->second : edit.base[index];
-                        if (ImGui::DragFloat4("##value", &value.x, 0.002f, -FLT_MAX, FLT_MAX, "%.5g"))
-                        {
-                            edit.overrides[index] = value;
-                            app.mark_state_dirty();
-                        }
+                        edit.overrides[index] = value;
+                        app.mark_state_dirty();
                     }
 
                     ImGui::TableSetColumnIndex(2);
-                    if (auto_register)
-                    {
-                        ImGui::TextUnformatted(overridden ? "override" : "auto");
-                    }
-                    else
-                    {
-                        ImGui::TextUnformatted(overridden ? "override" : "user");
-                    }
+                    ImGui::TextUnformatted(overridden ? "override" : "user");
 
                     ImGui::TableSetColumnIndex(3);
-                    if (auto_register)
+                    if (overridden)
                     {
-                        if (overridden)
+                        if (ImGui::SmallButton("reset"))
                         {
-                            if (ImGui::SmallButton("reset"))
-                            {
-                                edit.overrides.erase(index);
-                                app.mark_state_dirty();
-                            }
-                        }
-                        else
-                        {
-                            if (ImGui::SmallButton("override"))
-                            {
-                                edit.overrides[index] = app.vs_registers[index];
-                                app.mark_state_dirty();
-                            }
+                            edit.overrides.erase(index);
+                            app.mark_state_dirty();
                         }
                     }
                     else
                     {
-                        if (overridden)
+                        if (ImGui::SmallButton("override"))
                         {
-                            if (ImGui::SmallButton("reset"))
-                            {
-                                edit.overrides.erase(index);
-                                app.mark_state_dirty();
-                            }
-                        }
-                        else
-                        {
-                            if (ImGui::SmallButton("override"))
-                            {
-                                edit.overrides[index] = edit.base[index];
-                                app.mark_state_dirty();
-                            }
+                            edit.overrides[index] = edit.base[index];
+                            app.mark_state_dirty();
                         }
                     }
                     ImGui::PopID();
                 }
                 ImGui::EndTable();
+            }
+        }
+
+        void draw_constant_buffer_panel(App& app, bool vertex_stage)
+        {
+            ShaderEntry* entry = vertex_stage ? app.active_vertex() : app.active_pixel();
+            if (!entry)
+            {
+                return;
+            }
+            ImGui::TextDisabled("%s reflection (Shader Model 4+)", entry->profile.c_str());
+            if (!entry->constant_buffers.empty())
+            {
+                ImGui::TextDisabled("Constant buffers");
+                for (const ConstantBufferInfo& buffer : entry->constant_buffers)
+                {
+                    ImGui::BulletText("b%d %s (%d bytes)", buffer.bind_point, buffer.name.c_str(), buffer.size_bytes);
+                }
+            }
+            if (!entry->resource_bindings.empty())
+            {
+                ImGui::TextDisabled("Resource bindings");
+                for (const ResourceBindingInfo& resource : entry->resource_bindings)
+                {
+                    ImGui::BulletText("%s%d %s", resource.type.c_str(), resource.bind_point, resource.name.c_str());
+                }
+            }
+            if (entry->constant_buffers.empty() && entry->resource_bindings.empty())
+            {
+                ImGui::TextUnformatted("No reflected resources.");
             }
         }
 
@@ -734,12 +705,22 @@ namespace psl
                 {
                     app.register_stage = stage;
                 }
-                ImGui::BeginChild("##register_child", ImVec2(0.0f, 260.0f), ImGuiChildFlags_None);
-                draw_register_table(app, app.register_stage == 1);
-                ImGui::EndChild();
-                ImGui::Separator();
-                draw_int_bool_register_panel(app, app.register_stage == 1);
-                ImGui::Separator();
+                ShaderEntry* material_entry = stage == 1 ? app.active_vertex() : app.active_pixel();
+                const bool sm4_reflection = material_entry && shader_profile_is_sm4_plus(material_entry->profile);
+                if (sm4_reflection)
+                {
+                    draw_constant_buffer_panel(app, stage == 1);
+                    ImGui::Separator();
+                }
+                else
+                {
+                    ImGui::BeginChild("##register_child", ImVec2(0.0f, 260.0f), ImGuiChildFlags_None);
+                    draw_register_table(app, stage == 1);
+                    ImGui::EndChild();
+                    ImGui::Separator();
+                    draw_int_bool_register_panel(app, stage == 1);
+                    ImGui::Separator();
+                }
                 draw_sampler_panel(app);
                 if (!app.workflow_enabled)
                 {

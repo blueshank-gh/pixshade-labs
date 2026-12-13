@@ -182,6 +182,11 @@ namespace psl
             item.source = source;
             item.stage = shader_stage_from_path(source);
             item.profile = shader_profile_from_path(source, item.stage);
+            if (!graphics_api_supports_profile(graphics_api, item.profile))
+            {
+                item.profile = item.stage == ShaderStage::Pixel ? graphics_api_default_pixel_profile(graphics_api)
+                                                                : graphics_api_default_vertex_profile(graphics_api);
+            }
             item.logical = std::filesystem::path(source).stem().string();
             std::string base = item.logical;
             int suffix = 2;
@@ -370,7 +375,8 @@ namespace psl
         std::snprintf(new_shader_entry, sizeof(new_shader_entry), "%s", "main");
         new_shader_macros[0] = 0;
         new_shader_stage = 0;
-        new_shader_profile = project.manifest().pixel_profile.empty() ? "ps_3_0" : project.manifest().pixel_profile;
+        new_shader_profile = project.manifest().pixel_profile.empty() ? graphics_api_default_pixel_profile(graphics_api)
+                                                                      : project.manifest().pixel_profile;
     }
 
     void App::draw_new_shader_dialog()
@@ -399,27 +405,38 @@ namespace psl
             if (ImGui::Combo("##new_shader_stage", &new_shader_stage, stage_labels, static_cast<int>(std::size(stage_labels))))
             {
                 new_shader_profile = new_shader_stage == 0
-                    ? (project.manifest().pixel_profile.empty() ? "ps_3_0" : project.manifest().pixel_profile)
-                    : (project.manifest().vertex_profile.empty() ? "vs_3_0" : project.manifest().vertex_profile);
+                    ? (project.manifest().pixel_profile.empty() ? graphics_api_default_pixel_profile(graphics_api) : project.manifest().pixel_profile)
+                    : (project.manifest().vertex_profile.empty() ? graphics_api_default_vertex_profile(graphics_api)
+                                                                 : project.manifest().vertex_profile);
             }
-            const char* pixel_profiles[] = { "ps_3_0", "ps_2_b", "ps_2_0" };
-            const char* vertex_profiles[] = { "vs_3_0", "vs_2_0", "vs_1_1" };
-            const char* const* profiles = new_shader_stage == 0 ? pixel_profiles : vertex_profiles;
-            const int profile_count = new_shader_stage == 0 ? static_cast<int>(std::size(pixel_profiles))
-                                                            : static_cast<int>(std::size(vertex_profiles));
+            const std::vector<std::string>& profile_names = new_shader_stage == 0 ? graphics_api_pixel_profiles(graphics_api)
+                                                                                  : graphics_api_vertex_profiles(graphics_api);
             int profile_index = 0;
-            for (int index = 0; index < profile_count; ++index)
+            bool profile_found = false;
+            for (int index = 0; index < static_cast<int>(profile_names.size()); ++index)
             {
-                if (new_shader_profile == profiles[index])
+                if (new_shader_profile == profile_names[index])
                 {
                     profile_index = index;
+                    profile_found = true;
                 }
+            }
+            if (!profile_found && !profile_names.empty())
+            {
+                new_shader_profile = profile_names.front();
+            }
+            std::vector<const char*> profile_items;
+            profile_items.reserve(profile_names.size());
+            for (const std::string& profile_name : profile_names)
+            {
+                profile_items.push_back(profile_name.c_str());
             }
             ImGui::TextDisabled("Profile");
             ImGui::SetNextItemWidth(180.0f);
-            if (ImGui::Combo("##new_shader_profile", &profile_index, profiles, profile_count))
+            if (!profile_items.empty()
+                && ImGui::Combo("##new_shader_profile", &profile_index, profile_items.data(), static_cast<int>(profile_items.size())))
             {
-                new_shader_profile = profiles[profile_index];
+                new_shader_profile = profile_names[profile_index];
             }
             ImGui::TextDisabled("Entry point");
             ImGui::SetNextItemWidth(180.0f);
@@ -770,6 +787,96 @@ namespace psl
             refresh_explorer();
         }
         status = "recompiled active shaders";
+    }
+
+    void App::refresh_shader_library()
+    {
+        std::string error;
+        ShaderLibrary next;
+        if (!next.initialize(project.shader_config(), error))
+        {
+            status = error;
+            return;
+        }
+        library = std::move(next);
+        shader_selections.clear();
+        shader_selection_anchor.clear();
+        if (!library.find(ps_name))
+        {
+            std::vector<std::string> pixels = library.pixel_shaders();
+            ps_name = pixels.empty() ? std::string() : pixels.front();
+        }
+        if (!library.find(vs_name))
+        {
+            std::vector<std::string> vertices = library.vertex_shaders();
+            vs_name = vertices.empty() ? std::string() : vertices.front();
+        }
+        preset_id.clear();
+        compile_active();
+        explorer_loaded = false;
+        if (library_tab == 0)
+        {
+            refresh_explorer();
+        }
+    }
+
+    void App::set_graphics_api(GraphicsApi api)
+    {
+        if (!project.is_open())
+        {
+            graphics_api = api;
+            if (api != GraphicsApi::D3d11)
+            {
+                d3d11_preview.destroy();
+                d3d12_preview.destroy();
+            }
+            return;
+        }
+        std::string error;
+        if (!project.set_target_api(graphics_api_name(api), error))
+        {
+            status = "could not change target: " + error;
+            return;
+        }
+        graphics_api = api;
+        if (api != GraphicsApi::D3d11)
+        {
+            d3d11_preview.destroy();
+        }
+        refresh_shader_library();
+        status = std::string("target ") + graphics_api_label(api);
+    }
+
+    void App::set_dx9_compatibility(bool enabled)
+    {
+        if (!project.is_open())
+        {
+            return;
+        }
+        std::string error;
+        if (!project.set_dx9_compatibility(enabled, error))
+        {
+            status = "could not change compatibility mode: " + error;
+            return;
+        }
+        refresh_shader_library();
+        status = enabled ? "DX9 compatibility enabled" : "DX9 compatibility disabled";
+    }
+
+    void App::set_compile_options(const ShaderCompileOptions& compile_options)
+    {
+        if (!project.is_open())
+        {
+            return;
+        }
+        std::string error;
+        if (!project.set_compile_options(compile_options, error))
+        {
+            status = "could not save compile options: " + error;
+            return;
+        }
+        refresh_shader_library();
+        status = "compile options updated";
     }
 
     void App::select_pixel(const std::string& name)

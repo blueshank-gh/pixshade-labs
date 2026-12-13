@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(psl VERSION 0.4.0 LANGUAGES C CXX)
+project(psl VERSION 0.5.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -120,10 +120,16 @@ set(PSL_PROJECT_SOURCES
 set(PSL_GRAPH_SOURCES
     src/graph/graph.cpp
     src/graph/graph_nodes.cpp
+    src/graph/graph_nodes_bindings.cpp
+    src/graph/graph_nodes_camera.cpp
+    src/graph/graph_nodes_constants.cpp
+    src/graph/graph_nodes_inputs.cpp
     src/graph/graph_nodes_lua.cpp
     src/graph/graph_nodes_material.cpp
     src/graph/graph_nodes_math.cpp
+    src/graph/graph_nodes_matrix.cpp
     src/graph/graph_nodes_scene.cpp
+    src/graph/graph_nodes_vector.cpp
 )
 set(PSL_SCRIPT_SOURCES
     src/script/script_engine.cpp
@@ -131,7 +137,9 @@ set(PSL_SCRIPT_SOURCES
 set(PSL_RENDER_SOURCES
     src/render/bsp_map.cpp
     src/render/obj_loader.cpp
-    src/render/renderer.cpp
+    src/backends/d3d11/backend.cpp
+    src/backends/d3d12/backend.cpp
+    src/backends/d3d9/backend.cpp
     src/render/shader.cpp
     src/render/surfaces.cpp
     src/render/textures.cpp
@@ -189,6 +197,9 @@ target_link_libraries(psl PRIVATE
     psl_node_editor
     psl_lua
     d3d9
+    d3d11
+    d3d12
+    dxgi
     d3dcompiler
     dxguid
     windowscodecs

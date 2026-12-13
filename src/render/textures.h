@@ -19,6 +19,7 @@ namespace psl
         int height = 0;
         bool builtin = true;
         ComPtr<IDirect3DTexture9> texture;
+        ComPtr<IDirect3DTexture9> staging;
     };
 
     class TextureLibrary
@@ -47,6 +48,11 @@ namespace psl
             return generation_ms_;
         }
 
+        uint64_t revision() const
+        {
+            return revision_;
+        }
+
     private:
         bool create_texture(
             IDirect3DDevice9* device, const std::string& id, const std::string& label, const std::string& description, int width, int height,
@@ -58,6 +64,7 @@ namespace psl
 
         std::vector<TextureInfo> items_;
         double generation_ms_ = 0.0;
+        uint64_t revision_ = 0;
     };
 
     std::vector<uint8_t> make_cloud_noise(int size);

@@ -8,9 +8,11 @@ float4 cFogColor : register(c0);
 // w = Fog Max Density
 float4 cFogContext0 : register(c1);
 // x = Fog Mode (0 linear, 1 exp, 2 exp2)
-// y = Fog Radial Strength
 float4 cFogContext1 : register(c2);
-float4 cPostCamera : register(c223);
+float4 cEyePos : register(c10);
+float4x4 cViewProj : register(c11);
+float4x4 cInvViewProj : register(c15);
+
 
 float4 main(float2 uv : TEXCOORD0) : COLOR
 {
@@ -22,9 +24,18 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     float density = max(cFogContext0.z, 0.0f);
     float max_density = saturate(cFogContext0.w);
     float mode = cFogContext1.x;
-    float radial_strength = max(cFogContext1.y, 0.0f);
 
-    float distance = normalized_depth * cPostCamera.y;
+    float2 ndc = uv * 2.0f - 1.0f;
+    float4 farPixel = mul(float4(ndc, 1.0f, 1.0f), cInvViewProj);
+    farPixel /= farPixel.w;
+    float3 ray = normalize(farPixel.xyz - cEyePos.xyz);
+    float4 farCenter = mul(float4(0.0f, 0.0f, 1.0f, 1.0f), cInvViewProj);
+    farCenter /= farCenter.w;
+    float3 center = farCenter.xyz - cEyePos.xyz;
+    float camera_far = length(center);
+    float3 forward = center / camera_far;
+    float view_z = normalized_depth * camera_far;
+    float distance = view_z / max(dot(ray, forward), 0.0001f);
     float range = max(far_distance - near_distance, 0.0001f);
     float t = saturate((distance - near_distance) / range);
 
@@ -39,12 +50,8 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
         fog = (mode < 1.5f) ? (1.0f - exp(-e)) : (1.0f - exp(-e * e));
     }
 
-    float2 screen = uv * 2.0f - 1.0f;
-    screen.x *= cPostCamera.w;
-    float radial = saturate(length(screen));
-    fog *= (1.0f + radial_strength * radial * radial);
-
     fog = saturate(min(fog, max_density));
     return float4(lerp(scene_color, cFogColor.rgb, fog), 1.0f);
 }
+
 

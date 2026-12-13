@@ -1,8 +1,8 @@
 #pragma once
 
+#include "backends/d3d9/backend.h"
 #include "core/math_types.h"
 #include "data/json.h"
-#include "render/renderer.h"
 #include "render/surfaces.h"
 
 #include <array>
@@ -56,6 +56,26 @@ namespace psl
     const char* port_type_name(PortType type);
     bool port_types_compatible(PortType from, PortType to);
 
+    enum class MeshProgramMode
+    {
+        Lit,
+        Unlit,
+        Normal,
+        Uv,
+    };
+
+    struct MeshProgramSettings
+    {
+        MeshProgramMode mode = MeshProgramMode::Unlit;
+        bool vertex_color = true;
+        Vec3 base_color{ 1.0f, 1.0f, 1.0f };
+        float sun_strength = 1.0f;
+        float ambient_strength = 1.0f;
+        bool two_sided = true;
+    };
+
+    inline constexpr const char* kDefaultMeshMaterial = "@mesh";
+
     struct MaterialPass
     {
         std::string name;
@@ -68,6 +88,9 @@ namespace psl
         std::map<int, std::string> samplers;
         std::map<int, std::string> vertex_samplers;
         RenderState state;
+        bool builtin_mesh = false;
+        bool source_vertex_block = false;
+        MeshProgramSettings mesh_program;
         bool valid = false;
     };
 
@@ -122,6 +145,7 @@ namespace psl
         static Value make_vec2(const Vec2& value);
         static Value make_vec3(const Vec3& value);
         static Value make_vec4(const Vec4& value);
+        static Value make_matrix(const Mat4& value);
         static Value make_texture(const std::string& id);
         static Value make_string(const std::string& value);
         static Value make_mesh(std::shared_ptr<Mesh> value);
@@ -299,6 +323,9 @@ namespace psl
         double delta = 0.0;
         std::uint64_t frame = 0;
         Camera camera;
+        float aspect = 1.0f;
+        int screen_width = 1280;
+        int screen_height = 720;
         SurfaceType scenario_surface = SurfaceType::Terrain;
         const SurfaceParams* scenario_params = nullptr;
         const ShaderLibrary* shaders = nullptr;

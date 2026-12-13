@@ -92,8 +92,9 @@ namespace psl
                     const float r = std::sin(phi);
                     for (int segment = 0; segment <= segments; ++segment)
                     {
+                        const int column = segment % segments;
                         const float u = static_cast<float>(segment) / static_cast<float>(segments);
-                        const float theta = u * kPi * 2.0f;
+                        const float theta = static_cast<float>(column) / static_cast<float>(segments) * kPi * 2.0f;
                         const Vec3 direction = { std::cos(theta) * r, y, std::sin(theta) * r };
                         MeshVertex vertex;
                         vertex.position = direction * radius;
@@ -233,6 +234,7 @@ namespace psl
                 uint64_t stamp = 0;
                 bool displacements = true;
                 bool sky = false;
+                bool water = false;
                 std::shared_ptr<Mesh> mesh;
                 BspMapInfo info;
             };
@@ -250,7 +252,7 @@ namespace psl
                 auto& cache = bsp_mesh_cache();
                 auto found = cache.find(path);
                 if (found != cache.end() && found->second.stamp == stamp && found->second.displacements == options.include_displacements
-                    && found->second.sky == options.include_sky)
+                    && found->second.sky == options.include_sky && found->second.water == options.include_water)
                 {
                     mesh = found->second.mesh;
                     info = found->second.info;
@@ -270,7 +272,7 @@ namespace psl
 
                 auto stored = std::make_shared<Mesh>(std::move(loaded));
                 cache[path] = BspMeshCacheEntry{
-                    stamp, options.include_displacements, options.include_sky, stored, loaded_info,
+                    stamp, options.include_displacements, options.include_sky, options.include_water, stored, loaded_info,
                 };
                 mesh = std::move(stored);
                 info = loaded_info;
@@ -469,6 +471,7 @@ namespace psl
                     path_param("path", "BSP path", ""),
                     bool_param("displacements", "Displacements", true),
                     bool_param("sky", "Sky surfaces", false),
+                    bool_param("water", "Water surfaces", false),
                 };
                 def.outputs = { { "Mesh", PortType::Mesh } };
                 def.evaluate = [](const Node& node, const std::vector<Value>&, EvalContext& context, std::vector<Value>& outputs,
@@ -494,6 +497,7 @@ namespace psl
                     BspMapOptions options;
                     options.include_displacements = param_bool(node.params, "displacements", true);
                     options.include_sky = param_bool(node.params, "sky", false);
+                    options.include_water = param_bool(node.params, "water", false);
 
                     std::shared_ptr<Mesh> mesh;
                     BspMapInfo info;

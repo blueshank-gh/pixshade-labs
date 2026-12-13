@@ -76,6 +76,8 @@ namespace psl
         }
         project = std::move(next_project);
         library = std::move(next_library);
+        graphics_api = GraphicsApi::D3d9;
+        graphics_api_from_name(lowercase(project.manifest().target_api), graphics_api);
         scenarios = std::move(next_scenarios);
         project_loaded = true;
         show_start_screen = false;
@@ -383,7 +385,28 @@ namespace psl
             return;
         }
         std::string error;
-        if (!renderer.snapshot_scene(error))
+        bool snapped = false;
+        if (graphics_api == GraphicsApi::D3d11 && d3d11_preview.available())
+        {
+            std::vector<uint8_t> pixels;
+            int width = 0;
+            int height = 0;
+            if (d3d11_preview.capture(pixels, width, height, error))
+            {
+                snapped = renderer.snapshot_bgra(pixels, width, height, error);
+            }
+        }
+        else if (graphics_api == GraphicsApi::D3d12 && d3d12_preview.available())
+        {
+            std::vector<uint8_t> pixels;
+            int width = 0;
+            int height = 0;
+            if (d3d12_preview.capture(pixels, width, height, error))
+            {
+                snapped = renderer.snapshot_bgra(pixels, width, height, error);
+            }
+        }
+        if (!snapped && !renderer.snapshot_scene(error))
         {
             close_project();
             return;
@@ -423,6 +446,7 @@ namespace psl
         shader_selection_anchor.clear();
         library_tab = 0;
         project.close();
+        graphics_api = GraphicsApi::D3d9;
         scenarios.clear();
         library = ShaderLibrary();
         project_loaded = false;

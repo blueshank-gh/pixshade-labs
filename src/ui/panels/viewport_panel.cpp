@@ -155,7 +155,33 @@ namespace psl
 
         void draw_viewport_panel_impl(App& app, int errors, int warnings)
         {
-            if (!app.renderer.scene_texture())
+            IDirect3DTexture9* preview_texture = app.renderer.scene_texture();
+            if (app.graphics_api == GraphicsApi::D3d11)
+            {
+                if (!app.d3d11_preview.available())
+                {
+                    ImGui::TextDisabled("DirectX 11 preview is starting...");
+                    return;
+                }
+                preview_texture = app.d3d11_preview.display_texture();
+            }
+            else if (app.graphics_api == GraphicsApi::D3d12)
+            {
+                if (!app.d3d12_preview.available())
+                {
+                    ImGui::TextDisabled("DirectX 12 preview is starting...");
+                    return;
+                }
+                preview_texture = app.d3d12_preview.display_texture();
+            }
+            else if (!graphics_api_has_live_preview(app.graphics_api))
+            {
+                ImGui::TextDisabled("%s target: live preview is not available.", graphics_api_label(app.graphics_api));
+                ImGui::TextDisabled("Compile and export still work. Switch to DirectX 9, 11, or 12 to preview.");
+                return;
+            }
+
+            if (!preview_texture)
             {
                 ImGui::TextDisabled("No preview available.");
                 return;
@@ -177,7 +203,7 @@ namespace psl
             const ImVec2 origin = ImGui::GetCursorScreenPos();
             const ImVec2 offset((region.x - display_width) * 0.5f, (region.y - display_height) * 0.5f);
             ImGui::SetCursorScreenPos(ImVec2(origin.x + offset.x, origin.y + offset.y));
-            ImGui::Image(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(app.renderer.scene_texture())), ImVec2(display_width, display_height));
+            ImGui::Image(static_cast<ImTextureID>(reinterpret_cast<intptr_t>(preview_texture)), ImVec2(display_width, display_height));
 
             ImGui::SetCursorScreenPos(ImVec2(origin.x + offset.x, origin.y + offset.y));
             ImGui::InvisibleButton(

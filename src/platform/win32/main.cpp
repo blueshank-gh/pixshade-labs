@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <mmsystem.h>
 #include <shellapi.h>
+#include <sstream>
 #include <string>
 #include <vector>
 #include <wincodec.h>
@@ -90,6 +91,11 @@ namespace
             "  --capture[=<png>]    render one scene to a PNG and exit\n"
             "  --frames <n>         frames to render before capture (default 2)\n"
             "  --time <seconds>     animation time for capture (default 1.0)\n"
+            "  --eye <x,y,z>        camera eye position for capture\n"
+            "  --yaw <degrees>      camera yaw for capture\n"
+            "  --pitch <degrees>    camera pitch for capture\n"
+            "  --near <units>       camera near plane for capture\n"
+            "  --far <units>        camera far plane for capture\n"
             "  --hidden             do not show the window\n"
             "  --workflow           preview the project scene and shader graphs\n"
             "  --state <file>       override the project state file\n"
@@ -123,6 +129,26 @@ namespace
         {
             return false;
         }
+    }
+
+    bool parse_float_list(const std::string& text, std::vector<float>& values, std::size_t expected)
+    {
+        values.clear();
+        std::string normalized = text;
+        for (char& character : normalized)
+        {
+            if (character == ',' || character == ';')
+            {
+                character = ' ';
+            }
+        }
+        std::istringstream stream(normalized);
+        float value = 0.0f;
+        while (stream >> value)
+        {
+            values.push_back(value);
+        }
+        return values.size() == expected;
     }
 
     CommandLine parse_command_line()
@@ -358,6 +384,146 @@ namespace
                     }
                 }
             }
+            else if (argument == "--eye")
+            {
+                std::vector<float> values;
+                bool parsed = false;
+                if (has_value)
+                {
+                    parsed = parse_float_list(value, values, 3);
+                }
+                else if (i + 1 < args.size())
+                {
+                    const std::string& first = args[i + 1];
+                    if (first.find(',') != std::string::npos || first.find(';') != std::string::npos || first.find(' ') != std::string::npos)
+                    {
+                        parsed = parse_float_list(first, values, 3);
+                        if (parsed)
+                        {
+                            ++i;
+                        }
+                    }
+                    else
+                    {
+                        while (values.size() < 3 && i + 1 < args.size())
+                        {
+                            const std::string& next = args[i + 1];
+                            if (next.rfind("--", 0) == 0)
+                            {
+                                break;
+                            }
+                            try
+                            {
+                                values.push_back(std::stof(next));
+                            }
+                            catch (...)
+                            {
+                                break;
+                            }
+                            ++i;
+                        }
+                        parsed = values.size() == 3;
+                    }
+                }
+                if (!parsed)
+                {
+                    result.valid = false;
+                    result.error = "--eye requires x,y,z";
+                }
+                else
+                {
+                    result.options.camera_eye = { values[0], values[1], values[2] };
+                    result.options.camera_eye_set = true;
+                }
+            }
+            else if (argument == "--yaw")
+            {
+                std::string text;
+                if (!need_value(text))
+                {
+                    result.valid = false;
+                    result.error = "--yaw requires a number";
+                }
+                else
+                {
+                    try
+                    {
+                        result.options.camera_yaw = std::stof(text);
+                        result.options.camera_yaw_set = true;
+                    }
+                    catch (...)
+                    {
+                        result.valid = false;
+                        result.error = "--yaw requires a number";
+                    }
+                }
+            }
+            else if (argument == "--pitch")
+            {
+                std::string text;
+                if (!need_value(text))
+                {
+                    result.valid = false;
+                    result.error = "--pitch requires a number";
+                }
+                else
+                {
+                    try
+                    {
+                        result.options.camera_pitch = std::stof(text);
+                        result.options.camera_pitch_set = true;
+                    }
+                    catch (...)
+                    {
+                        result.valid = false;
+                        result.error = "--pitch requires a number";
+                    }
+                }
+            }
+            else if (argument == "--near")
+            {
+                std::string text;
+                if (!need_value(text))
+                {
+                    result.valid = false;
+                    result.error = "--near requires a number";
+                }
+                else
+                {
+                    try
+                    {
+                        result.options.camera_near = std::stof(text);
+                        result.options.camera_near_set = true;
+                    }
+                    catch (...)
+                    {
+                        result.valid = false;
+                        result.error = "--near requires a number";
+                    }
+                }
+            }
+            else if (argument == "--far")
+            {
+                std::string text;
+                if (!need_value(text))
+                {
+                    result.valid = false;
+                    result.error = "--far requires a number";
+                }
+                else
+                {
+                    try
+                    {
+                        result.options.camera_far = std::stof(text);
+                        result.options.camera_far_set = true;
+                    }
+                    catch (...)
+                    {
+                        result.valid = false;
+                        result.error = "--far requires a number";
+                    }
+                }
+            }
             else if (argument.rfind("--", 0) != 0 && argument.rfind("-", 0) != 0)
             {
                 if (result.options.project_path.empty())
@@ -489,7 +655,7 @@ namespace
 
         if (directory.empty())
         {
-            error = "could not locate a shader directory; pass a project path";
+            error = "could not locate a shader directory. Pass a project path";
             return false;
         }
         label = "shaders " + psl::absolute_path(directory);

@@ -100,6 +100,34 @@ namespace psl
             status = templates.empty() ? "no template projects found" : "open a project to begin";
         }
 
+        const bool camera_override_requested = options.camera_eye_set || options.camera_yaw_set || options.camera_pitch_set;
+        if (camera_override_requested || options.camera_near_set || options.camera_far_set)
+        {
+            if (options.camera_eye_set)
+            {
+                camera.target = options.camera_eye;
+                camera.distance = 0.0f;
+            }
+            if (options.camera_yaw_set)
+            {
+                camera.yaw_degrees = options.camera_yaw;
+            }
+            if (options.camera_pitch_set)
+            {
+                camera.pitch_degrees = options.camera_pitch;
+            }
+            if (options.camera_near_set)
+            {
+                camera.near_plane = options.camera_near;
+            }
+            if (options.camera_far_set)
+            {
+                camera.far_plane = options.camera_far;
+            }
+            camera.update();
+            camera_override = camera_override_requested;
+        }
+
         if (capture_mode && project_loaded)
         {
             scene_width = std::max(options.width, 16);
@@ -258,6 +286,8 @@ namespace psl
         scenarios.clear();
         shutdown_ui();
         textures = TextureLibrary();
+        d3d11_preview.destroy();
+        d3d12_preview.destroy();
         renderer.destroy();
     }
 
@@ -365,15 +395,33 @@ namespace psl
         }
 
         std::string error;
+        const std::uint64_t reset_before = renderer.reset_count();
         bool resized = renderer.on_window_resize(width, height, error);
         if (!resized)
         {
             status = error;
         }
+        else if (renderer.reset_count() != reset_before)
+        {
+            reload_after_reset();
+        }
         if (ui_initialized)
         {
             ImGui_ImplDX9_CreateDeviceObjects();
         }
+    }
+
+    void App::reload_after_reset()
+    {
+        d3d11_preview.destroy();
+        d3d12_preview.destroy();
+        std::string error;
+        textures.reload(renderer.device(), error);
+        if (ui_initialized)
+        {
+            load_brand_asset();
+        }
+        compile_active();
     }
 
     void App::set_frame_rate(bool vsync_enabled, int limit)

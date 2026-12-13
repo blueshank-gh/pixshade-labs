@@ -7,8 +7,8 @@
       "id": 1,
       "type": "scene.mesh",
       "pos": [
-        80,
-        120
+        -160,
+        248
       ],
       "params": {
         "path": "assets/shape.obj",
@@ -19,8 +19,8 @@
       "id": 2,
       "type": "scene.output",
       "pos": [
-        456,
-        120
+        216,
+        248
       ],
       "params": {}
     },
@@ -28,8 +28,8 @@
       "id": 4,
       "type": "scene.object",
       "pos": [
-        268,
-        120
+        28,
+        248
       ],
       "params": {
         "material": "obj",
@@ -79,8 +79,8 @@
       "id": 3,
       "kind": "comment",
       "pos": [
-        80,
-        48
+        -160,
+        176
       ],
       "size": [
         360,

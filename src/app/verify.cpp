@@ -317,6 +317,18 @@ namespace psl
                         std::printf(" c%d:%s", constant.register_index, constant.name.c_str());
                     }
                 }
+                for (const ConstantBufferInfo& buffer : entry->constant_buffers)
+                {
+                    std::printf(" b%d:%s", buffer.bind_point, buffer.name.c_str());
+                }
+                for (const ResourceBindingInfo& resource : entry->resource_bindings)
+                {
+                    if (resource.type == "b" || resource.type == "s")
+                    {
+                        continue;
+                    }
+                    std::printf(" %s%d:%s", resource.type.c_str(), resource.bind_point, resource.name.c_str());
+                }
                 if (!entry->compiled)
                 {
                     std::printf("  %s", one_line(entry->error).c_str());
@@ -490,6 +502,11 @@ namespace psl
         host.delta = 1.0 / 60.0;
         host.frame = 0;
         host.camera = camera;
+        const int verify_width = std::max(options.width, 16);
+        const int verify_height = std::max(options.height, 16);
+        host.aspect = static_cast<float>(verify_width) / static_cast<float>(verify_height);
+        host.screen_width = verify_width;
+        host.screen_height = verify_height;
         host.scenario_surface = scenario_surface;
         host.scenario_params = scenario_params;
         host.shaders = &library;
@@ -531,10 +548,6 @@ namespace psl
                     else if (item.mesh->vertices.empty())
                     {
                         state.fail("scene item has an empty mesh");
-                    }
-                    if (item.material.empty())
-                    {
-                        state.fail("scene item has no shader graph");
                     }
                 }
             }
@@ -654,6 +667,10 @@ namespace psl
                 }
                 for (const MaterialPass& pass : material.passes)
                 {
+                    if (pass.builtin_mesh)
+                    {
+                        continue;
+                    }
                     const std::string pass_label = material_label + " pass \"" + pass.name + "\"";
                     if (pass.pixel.empty())
                     {

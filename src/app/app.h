@@ -1,12 +1,15 @@
 #pragma once
 
+#include "backends/d3d11/backend.h"
+#include "backends/d3d12/backend.h"
+#include "backends/d3d9/backend.h"
+#include "core/graphics_api.h"
 #include "core/profiler.h"
 #include "data/util.h"
 #include "graph/graph.h"
 #include "project/presets.h"
 #include "project/project.h"
 #include "project/scenario.h"
-#include "render/renderer.h"
 #include "render/shader.h"
 #include "render/surfaces.h"
 #include "render/textures.h"
@@ -18,6 +21,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 #include <windows.h>
 
@@ -43,6 +47,16 @@ namespace psl
         bool hidden = false;
         bool capture = false;
         bool workflow = false;
+        bool camera_eye_set = false;
+        Vec3 camera_eye{};
+        bool camera_yaw_set = false;
+        float camera_yaw = 0.0f;
+        bool camera_pitch_set = false;
+        float camera_pitch = 0.0f;
+        bool camera_near_set = false;
+        float camera_near = 0.0f;
+        bool camera_far_set = false;
+        float camera_far = 0.0f;
     };
 
     struct StageEdit
@@ -74,6 +88,7 @@ namespace psl
             None,
             NewScene,
             NewShader,
+            NewMeshGraph,
             Duplicate,
             Rename,
             Delete,
@@ -171,6 +186,7 @@ namespace psl
         void shutdown();
 
         void on_window_resize(int width, int height);
+        void reload_after_reset();
         void set_frame_rate(bool vsync_enabled, int limit);
         void tick(double delta_seconds);
         bool frame(double delta_seconds);
@@ -240,7 +256,7 @@ namespace psl
         bool create_scene_graph(const std::string& name, std::string& error);
         bool open_scene_graph(const std::string& path, std::string& error);
         std::vector<std::string> scene_graph_paths() const;
-        bool create_shader_graph(const std::string& name, std::string& error);
+        bool create_shader_graph(const std::string& name, std::string& error, bool mesh_program = false);
         bool duplicate_current_graph(const std::string& name, std::string& error);
         bool rename_current_graph(const std::string& name, std::string& error);
         bool delete_current_graph(std::string& error);
@@ -283,6 +299,10 @@ namespace psl
         void compile_shader(const std::string& name);
         void compile_shaders(const std::vector<std::string>& names);
         void reload_shaders();
+        void set_graphics_api(GraphicsApi api);
+        void set_dx9_compatibility(bool enabled);
+        void set_compile_options(const ShaderCompileOptions& compile_options);
+        void refresh_shader_library();
         void ensure_sampler_defaults(const std::string& name);
         void ensure_edits(const std::string& name);
 
@@ -473,13 +493,17 @@ namespace psl
         int brand_logo_width = 0;
         int brand_logo_height = 0;
         Renderer renderer;
+        D3D11Preview d3d11_preview;
+        D3D12Preview d3d12_preview;
 
         std::string ps_name;
         std::string vs_name;
         std::string preset_id;
+        GraphicsApi graphics_api = GraphicsApi::D3d9;
         SurfaceType surface = SurfaceType::Sky;
         SurfaceParams surface_params;
         Camera camera;
+        bool camera_override = false;
         RenderState render_state;
         bool gradient_background = true;
         std::vector<RegisterAnimation> animations;

@@ -403,6 +403,7 @@ namespace psl
     {
         (void)error;
         items_.clear();
+        ++revision_;
         auto started = std::chrono::steady_clock::now();
         add_builtins(device);
         auto elapsed = std::chrono::steady_clock::now() - started;
@@ -451,19 +452,19 @@ namespace psl
             error = "no device";
             return false;
         }
-        ComPtr<IDirect3DTexture9> texture;
+        ComPtr<IDirect3DTexture9> staging;
         HRESULT result = device->CreateTexture(
-            static_cast<UINT>(width), static_cast<UINT>(height), 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, texture.GetAddressOf(), nullptr);
+            static_cast<UINT>(width), static_cast<UINT>(height), 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, staging.GetAddressOf(), nullptr);
         if (FAILED(result))
         {
             char buffer[64]{};
-            std::snprintf(buffer, sizeof(buffer), "texture creation failed 0x%08lX", static_cast<unsigned long>(result));
+            std::snprintf(buffer, sizeof(buffer), "texture staging creation failed 0x%08lX", static_cast<unsigned long>(result));
             error = buffer;
             return false;
         }
 
         D3DLOCKED_RECT locked{};
-        result = texture->LockRect(0, &locked, nullptr, 0);
+        result = staging->LockRect(0, &locked, nullptr, 0);
         if (FAILED(result))
         {
             error = "texture lock failed";
@@ -482,7 +483,24 @@ namespace psl
                 destination[x * 4 + 3] = source[x * 4 + 3];
             }
         }
-        texture->UnlockRect(0);
+        staging->UnlockRect(0);
+
+        ComPtr<IDirect3DTexture9> texture;
+        result = device->CreateTexture(
+            static_cast<UINT>(width), static_cast<UINT>(height), 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, texture.GetAddressOf(), nullptr);
+        if (FAILED(result))
+        {
+            char buffer[64]{};
+            std::snprintf(buffer, sizeof(buffer), "texture creation failed 0x%08lX", static_cast<unsigned long>(result));
+            error = buffer;
+            return false;
+        }
+        result = device->UpdateTexture(staging.Get(), texture.Get());
+        if (FAILED(result))
+        {
+            error = "texture upload failed";
+            return false;
+        }
 
         TextureInfo info;
         info.id = id;
@@ -492,7 +510,9 @@ namespace psl
         info.height = height;
         info.builtin = builtin;
         info.texture = std::move(texture);
+        info.staging = std::move(staging);
         items_.push_back(std::move(info));
+        ++revision_;
         return true;
     }
 

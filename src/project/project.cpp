@@ -1,5 +1,6 @@
 #include "project.h"
 
+#include "core/graphics_api.h"
 #include "data/json.h"
 #include "data/util.h"
 
@@ -113,6 +114,31 @@ namespace psl
             return stage == ShaderStage::Pixel ? "ps" : "vs";
         }
 
+        bool validate_shader_profile(GraphicsApi api, ShaderStage stage, const std::string& profile, std::string& message)
+        {
+            if (profile.empty())
+            {
+                return true;
+            }
+            const bool vertex = is_vertex_profile(profile);
+            if (!vertex && !is_pixel_profile(profile))
+            {
+                message = "shader profile \"" + profile + "\" must start with vs_ or ps_";
+                return false;
+            }
+            if ((stage == ShaderStage::Vertex) != vertex)
+            {
+                message = "shader profile \"" + profile + "\" does not match its stage";
+                return false;
+            }
+            if (!graphics_api_supports_profile(api, profile))
+            {
+                message = "shader profile \"" + profile + "\" is not valid for " + graphics_api_label(api);
+                return false;
+            }
+            return true;
+        }
+
         Json string_array_json(const std::vector<std::string>& values)
         {
             Json array = Json::Array{};
@@ -145,6 +171,15 @@ namespace psl
             target.set("api", manifest.target_api);
             target.set("vs", manifest.vertex_profile);
             target.set("ps", manifest.pixel_profile);
+            target.set("dx9Compatibility", manifest.dx9_compatibility);
+            target.set("optimization", manifest.compile_options.optimization);
+            target.set("columnMajor", manifest.compile_options.column_major);
+            target.set("debugInfo", manifest.compile_options.debug_info);
+            target.set("warningsAsErrors", manifest.compile_options.warnings_as_errors);
+            target.set("ieeeStrict", manifest.compile_options.ieee_strict);
+            target.set("avoidFlowControl", manifest.compile_options.avoid_flow_control);
+            target.set("preferFlowControl", manifest.compile_options.prefer_flow_control);
+            target.set("partialPrecision", manifest.compile_options.partial_precision);
             document.set("target", target);
 
             document.set("shaderRoots", string_array_json(manifest.shader_roots));
@@ -788,7 +823,7 @@ namespace psl
                 if (!file_cap_hit_)
                 {
                     file_cap_hit_ = true;
-                    report("explorer file limit (4000) reached; the tree is incomplete");
+                    report("explorer file limit (4000) reached. The tree is incomplete");
                 }
             }
 
@@ -797,7 +832,7 @@ namespace psl
                 if (!depth_cap_hit_)
                 {
                     depth_cap_hit_ = true;
-                    report("explorer depth limit (12) reached; the tree is incomplete");
+                    report("explorer depth limit (12) reached. The tree is incomplete");
                 }
             }
 
@@ -1093,17 +1128,38 @@ float4 main(const PS_INPUT input) : COLOR
         manifest.id = document.get_string("id");
         manifest.profile = document.get_string("profile", "generic");
         const Json* target = document.find("target");
+        GraphicsApi default_api = GraphicsApi::D3d9;
         if (target && target->is_object())
         {
             manifest.target_api = target->get_string("api", "d3d9");
-            manifest.vertex_profile = target->get_string("vs", "vs_3_0");
-            manifest.pixel_profile = target->get_string("ps", "ps_3_0");
+            graphics_api_from_name(lowercase(manifest.target_api), default_api);
+            manifest.vertex_profile = target->get_string("vs", graphics_api_default_vertex_profile(default_api));
+            manifest.pixel_profile = target->get_string("ps", graphics_api_default_pixel_profile(default_api));
+            manifest.dx9_compatibility = target->get_bool("dx9Compatibility", false);
+            manifest.compile_options.optimization = target->get_int("optimization", 1);
+            manifest.compile_options.column_major = target->get_bool("columnMajor", false);
+            manifest.compile_options.debug_info = target->get_bool("debugInfo", false);
+            manifest.compile_options.warnings_as_errors = target->get_bool("warningsAsErrors", false);
+            manifest.compile_options.ieee_strict = target->get_bool("ieeeStrict", false);
+            manifest.compile_options.avoid_flow_control = target->get_bool("avoidFlowControl", false);
+            manifest.compile_options.prefer_flow_control = target->get_bool("preferFlowControl", false);
+            manifest.compile_options.partial_precision = target->get_bool("partialPrecision", false);
         }
         else
         {
             manifest.target_api = document.get_string("api", "d3d9");
-            manifest.vertex_profile = document.get_string("vertexProfile", "vs_3_0");
-            manifest.pixel_profile = document.get_string("pixelProfile", "ps_3_0");
+            graphics_api_from_name(lowercase(manifest.target_api), default_api);
+            manifest.vertex_profile = document.get_string("vertexProfile", graphics_api_default_vertex_profile(default_api));
+            manifest.pixel_profile = document.get_string("pixelProfile", graphics_api_default_pixel_profile(default_api));
+            manifest.dx9_compatibility = document.get_bool("dx9Compatibility", false);
+            manifest.compile_options.optimization = document.get_int("optimization", 1);
+            manifest.compile_options.column_major = document.get_bool("columnMajor", false);
+            manifest.compile_options.debug_info = document.get_bool("debugInfo", false);
+            manifest.compile_options.warnings_as_errors = document.get_bool("warningsAsErrors", false);
+            manifest.compile_options.ieee_strict = document.get_bool("ieeeStrict", false);
+            manifest.compile_options.avoid_flow_control = document.get_bool("avoidFlowControl", false);
+            manifest.compile_options.prefer_flow_control = document.get_bool("preferFlowControl", false);
+            manifest.compile_options.partial_precision = document.get_bool("partialPrecision", false);
         }
         manifest.shader_roots = read_string_list(document.find("shaderRoots"));
         manifest.include_roots = read_string_list(document.find("includeRoots"));
@@ -1198,11 +1254,34 @@ float4 main(const PS_INPUT input) : COLOR
             }
         }
 
-        std::string api = lowercase(manifest.target_api);
-        if (api != "d3d9")
+        GraphicsApi api = GraphicsApi::D3d9;
+        if (!graphics_api_from_name(lowercase(manifest.target_api), api))
         {
-            error = path + ": renderer target \"" + manifest.target_api + "\" is not supported (d3d9 only)";
+            error = path + ": unknown renderer target \"" + manifest.target_api + "\"";
             return false;
+        }
+        std::string profile_error;
+        if (!validate_shader_profile(api, ShaderStage::Vertex, manifest.vertex_profile, profile_error)
+            || !validate_shader_profile(api, ShaderStage::Pixel, manifest.pixel_profile, profile_error))
+        {
+            error = path + ": " + profile_error;
+            return false;
+        }
+        for (const ShaderDiscoveryRule& rule : manifest.discovery)
+        {
+            if (!validate_shader_profile(api, rule.stage, rule.profile, profile_error))
+            {
+                error = path + ": " + profile_error;
+                return false;
+            }
+        }
+        for (const ShaderEntrySpec& spec : manifest.entries)
+        {
+            if (!validate_shader_profile(api, spec.stage, spec.profile, profile_error))
+            {
+                error = path + ": " + profile_error;
+                return false;
+            }
         }
         if (manifest.shader_roots.empty() && manifest.entries.empty())
         {
@@ -1372,6 +1451,68 @@ float4 main(const PS_INPUT input) : COLOR
         }
         raw_ = std::move(document);
         return true;
+    }
+
+    bool Project::set_target_api(const std::string& api_name, std::string& error)
+    {
+        GraphicsApi api = GraphicsApi::D3d9;
+        if (!graphics_api_from_name(lowercase(api_name), api))
+        {
+            error = "unknown renderer target \"" + api_name + "\"";
+            return false;
+        }
+
+        const std::string vertex_default = graphics_api_default_vertex_profile(api);
+        const std::string pixel_default = graphics_api_default_pixel_profile(api);
+        if (!graphics_api_supports_profile(api, manifest_.vertex_profile))
+        {
+            manifest_.vertex_profile = vertex_default;
+        }
+        if (!graphics_api_supports_profile(api, manifest_.pixel_profile))
+        {
+            manifest_.pixel_profile = pixel_default;
+        }
+        auto remap = [&](ShaderStage stage, std::string& profile) {
+            if (!profile.empty() && !graphics_api_supports_profile(api, profile))
+            {
+                profile = stage == ShaderStage::Pixel ? pixel_default : vertex_default;
+            }
+        };
+        for (ShaderDiscoveryRule& rule : manifest_.discovery)
+        {
+            remap(rule.stage, rule.profile);
+        }
+        for (ShaderEntrySpec& spec : manifest_.entries)
+        {
+            remap(spec.stage, spec.profile);
+        }
+        manifest_.target_api = graphics_api_name(api);
+
+        if (is_scratch())
+        {
+            return true;
+        }
+        return save_manifest(error);
+    }
+
+    bool Project::set_dx9_compatibility(bool enabled, std::string& error)
+    {
+        manifest_.dx9_compatibility = enabled;
+        if (is_scratch())
+        {
+            return true;
+        }
+        return save_manifest(error);
+    }
+
+    bool Project::set_compile_options(const ShaderCompileOptions& options, std::string& error)
+    {
+        manifest_.compile_options = options;
+        if (is_scratch())
+        {
+            return true;
+        }
+        return save_manifest(error);
     }
 
     bool Project::copy_to(const std::string& destination, std::string& error) const
@@ -1617,6 +1758,14 @@ float4 main(const PS_INPUT input) : COLOR
             {
                 spec.profile = spec.stage == ShaderStage::Pixel ? manifest_.pixel_profile : manifest_.vertex_profile;
             }
+            GraphicsApi api = GraphicsApi::D3d9;
+            graphics_api_from_name(lowercase(manifest_.target_api), api);
+            std::string profile_error;
+            if (!validate_shader_profile(api, spec.stage, spec.profile, profile_error))
+            {
+                error = profile_error;
+                return false;
+            }
             std::string logical = lowercase(spec.logical);
             manifest_.entries.erase(
                 std::remove_if(
@@ -1700,6 +1849,11 @@ float4 main(const PS_INPUT input) : COLOR
     ShaderLibraryConfig Project::shader_config() const
     {
         ShaderLibraryConfig config;
+        GraphicsApi api = GraphicsApi::D3d9;
+        graphics_api_from_name(lowercase(manifest_.target_api), api);
+        config.api = api;
+        config.dx9_compatibility = manifest_.dx9_compatibility;
+        config.options = manifest_.compile_options;
         config.vertex_profile = manifest_.vertex_profile;
         config.pixel_profile = manifest_.pixel_profile;
         config.recursive_discovery = manifest_.recursive_discovery;

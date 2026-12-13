@@ -333,11 +333,28 @@ namespace psl
         std::string shader_profile_from_path(const std::string& path, ShaderStage stage)
         {
             std::string name = lowercase(std::filesystem::path(path).filename().string());
+            const bool pixel = stage == ShaderStage::Pixel;
+            if (name.find("5_1") != std::string::npos || name.find("ps51") != std::string::npos || name.find("vs51") != std::string::npos)
+            {
+                return pixel ? "ps_5_1" : "vs_5_1";
+            }
+            if (name.find("5_0") != std::string::npos || name.find("ps50") != std::string::npos || name.find("vs50") != std::string::npos)
+            {
+                return pixel ? "ps_5_0" : "vs_5_0";
+            }
+            if (name.find("4_1") != std::string::npos || name.find("ps41") != std::string::npos || name.find("vs41") != std::string::npos)
+            {
+                return pixel ? "ps_4_1" : "vs_4_1";
+            }
+            if (name.find("4_0") != std::string::npos || name.find("ps40") != std::string::npos || name.find("vs40") != std::string::npos)
+            {
+                return pixel ? "ps_4_0" : "vs_4_0";
+            }
             if (name.find("2x") != std::string::npos || name.find("2_b") != std::string::npos || name.find("_2_") != std::string::npos)
             {
-                return stage == ShaderStage::Pixel ? "ps_2_b" : "vs_2_0";
+                return pixel ? "ps_2_b" : "vs_2_0";
             }
-            return stage == ShaderStage::Pixel ? "ps_3_0" : "vs_3_0";
+            return pixel ? "ps_3_0" : "vs_3_0";
         }
 
         bool valid_identifier(const std::string& name)

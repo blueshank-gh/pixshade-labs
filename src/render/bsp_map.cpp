@@ -43,6 +43,7 @@ namespace psl
         constexpr std::size_t kDispVertSize = 20;
         constexpr int kSurfSky2D = 0x0002;
         constexpr int kSurfSky = 0x0004;
+        constexpr int kSurfWarp = 0x0008;
         constexpr int kSurfNodraw = 0x0080;
         constexpr int kSurfHint = 0x0100;
         constexpr int kSurfSkip = 0x0200;
@@ -221,11 +222,9 @@ namespace psl
             return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t };
         }
 
-        std::uint32_t light_color(std::uint8_t red, std::uint8_t green, std::uint8_t blue, int exponent)
+        std::uint32_t light_color_linear(float red, float green, float blue)
         {
-            const float scale = std::pow(2.0f, static_cast<float>(exponent));
-            auto channel = [scale](std::uint8_t value) {
-                const float linear = static_cast<float>(value) * scale / 255.0f;
+            auto channel = [](float linear) {
                 const float corrected = 0.5f * std::pow(std::max(linear, 0.0f), 1.0f / 2.2f);
                 return std::clamp(corrected, 0.0f, 1.0f);
             };
@@ -631,6 +630,10 @@ namespace psl
             {
                 return false;
             }
+            if (!options.include_water && (flags & kSurfWarp) != 0)
+            {
+                return false;
+            }
             return true;
         }
 
@@ -660,10 +663,6 @@ namespace psl
 
         std::uint32_t BspFile::face_color(const Face& face) const
         {
-            if (!lighting_ || lighting_size_ == 0)
-            {
-                return 0xFFFFFFFFu;
-            }
             int style_count = 0;
             for (std::uint8_t style : face.styles)
             {
@@ -672,18 +671,35 @@ namespace psl
                     ++style_count;
                 }
             }
-            if (style_count == 0 || face.light_offset < 0)
+            if (!lighting_ || lighting_size_ == 0 || style_count == 0 || face.light_offset < 0)
             {
-                return 0xFFFFFFFFu;
+                return pack_color(0.5f, 0.5f, 0.5f, 1.0f);
             }
-            const std::int64_t offset = static_cast<std::int64_t>(face.light_offset) - static_cast<std::int64_t>(style_count) * 4;
-            if (offset < 0 || static_cast<std::size_t>(offset) + 4 > lighting_size_)
+
+            float red = 0.0f;
+            float green = 0.0f;
+            float blue = 0.0f;
+            bool sampled = false;
+            for (int style = 0; style < style_count; ++style)
             {
-                return 0xFFFFFFFFu;
+                const std::int64_t offset = static_cast<std::int64_t>(face.light_offset) - static_cast<std::int64_t>(style + 1) * 4;
+                if (offset < 0 || static_cast<std::size_t>(offset) + 4 > lighting_size_)
+                {
+                    continue;
+                }
+                const std::uint8_t* sample = lighting_ + static_cast<std::size_t>(offset);
+                const int exponent = sample[3] < 128 ? static_cast<int>(sample[3]) : static_cast<int>(sample[3]) - 256;
+                const float scale = std::pow(2.0f, static_cast<float>(exponent)) / 255.0f;
+                red += static_cast<float>(sample[0]) * scale;
+                green += static_cast<float>(sample[1]) * scale;
+                blue += static_cast<float>(sample[2]) * scale;
+                sampled = true;
             }
-            const std::uint8_t* sample = lighting_ + static_cast<std::size_t>(offset);
-            const int exponent = sample[3] < 128 ? static_cast<int>(sample[3]) : static_cast<int>(sample[3]) - 256;
-            return light_color(sample[0], sample[1], sample[2], exponent);
+            if (!sampled)
+            {
+                return pack_color(0.5f, 0.5f, 0.5f, 1.0f);
+            }
+            return light_color_linear(red, green, blue);
         }
 
         bool BspFile::face_points(const Face& face, std::vector<FacePoint>& points) const
@@ -753,7 +769,8 @@ namespace psl
             {
                 return false;
             }
-            const Vec3 normal = planes_[face.plane].normal;
+            const Vec3 plane_normal = planes_[face.plane].normal;
+            const Vec3 normal = face.side ? plane_normal * -1.0f : plane_normal;
             if (length(normal) < 1.0e-6f)
             {
                 return false;
@@ -834,7 +851,8 @@ namespace psl
                 quad[index] = base_points[(start_index + index) % base_points.size()];
             }
 
-            const Vec3 normal = planes_[face.plane].normal;
+            const Vec3 plane_normal = planes_[face.plane].normal;
+            const Vec3 normal = face.side ? plane_normal * -1.0f : plane_normal;
             if (length(normal) < 1.0e-6f)
             {
                 return false;

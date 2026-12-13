@@ -30,6 +30,10 @@ namespace psl
         {
             name = "shader";
         }
+        else if (action == GraphDialogAction::NewMeshGraph)
+        {
+            name = "mesh";
+        }
         else if (document)
         {
             name = document->graph.name.empty() ? file_stem(document->path) : document->graph.name;
@@ -195,7 +199,7 @@ namespace psl
         return true;
     }
 
-    bool App::create_shader_graph(const std::string& name, std::string& error)
+    bool App::create_shader_graph(const std::string& name, std::string& error, bool mesh_program)
     {
         if (name.empty())
         {
@@ -210,7 +214,7 @@ namespace psl
                 return false;
             }
         }
-        const NodeDef* program = node_registry.find("shader.program");
+        const NodeDef* program = node_registry.find(mesh_program ? "shader.mesh_program" : "shader.program");
         const NodeDef* output = node_registry.find("shader.material_output");
         if (!program || !output)
         {
@@ -226,18 +230,21 @@ namespace psl
         graph.name = name;
         NodeId program_id = graph.add_node(*program, Vec2(60.0f, 120.0f));
         NodeId output_id = graph.add_node(*output, Vec2(420.0f, 120.0f));
-        std::string pixel = ps_name;
-        if (pixel.empty())
+        if (!mesh_program)
         {
-            std::vector<std::string> pixels = library.pixel_shaders();
-            if (!pixels.empty())
+            std::string pixel = ps_name;
+            if (pixel.empty())
             {
-                pixel = pixels.front();
+                std::vector<std::string> pixels = library.pixel_shaders();
+                if (!pixels.empty())
+                {
+                    pixel = pixels.front();
+                }
             }
+            graph.find_node(program_id)->params.set("name", Json("Main"));
+            graph.find_node(program_id)->params.set("pixel", Json(pixel));
+            graph.find_node(program_id)->params.set("vertex", Json(vs_name));
         }
-        graph.find_node(program_id)->params.set("name", Json("Main"));
-        graph.find_node(program_id)->params.set("pixel", Json(pixel));
-        graph.find_node(program_id)->params.set("vertex", Json(vs_name));
         if (!graph.connect(program_id, 0, output_id, 0, node_registry, error))
         {
             return false;

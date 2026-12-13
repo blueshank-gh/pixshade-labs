@@ -17,6 +17,8 @@ namespace psl
         std::string target_api = "d3d9";
         std::string vertex_profile = "vs_3_0";
         std::string pixel_profile = "ps_3_0";
+        bool dx9_compatibility = false;
+        ShaderCompileOptions compile_options;
         std::string profile = "generic";
         std::vector<std::string> shader_roots;
         std::vector<std::string> include_roots;
@@ -72,6 +74,9 @@ namespace psl
         bool open(const std::string& path, std::string& error);
         bool create(const ProjectCreateOptions& options, std::string& error);
         bool save_manifest(std::string& error);
+        bool set_target_api(const std::string& api_name, std::string& error);
+        bool set_dx9_compatibility(bool enabled, std::string& error);
+        bool set_compile_options(const ShaderCompileOptions& options, std::string& error);
         bool copy_to(const std::string& destination, std::string& error) const;
         bool build_explorer(ProjectExplorer& out, std::string& error) const;
         bool add_shader_entries(const std::vector<ShaderEntrySpec>& entries, std::string& error);

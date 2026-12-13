@@ -20,8 +20,8 @@
       "id": 2,
       "type": "shader.material_output",
       "pos": [
-        648,
-        120
+        856,
+        72
       ],
       "params": {}
     },
@@ -29,8 +29,8 @@
       "id": 3,
       "type": "shader.sampler",
       "pos": [
-        300,
-        120
+        508,
+        72
       ],
       "params": {
         "index": 0,
@@ -42,27 +42,38 @@
       "id": 4,
       "type": "shader.sampler",
       "pos": [
-        476,
-        120
+        684,
+        72
       ],
       "params": {
         "index": 1,
         "stage": "ps",
         "texture": "uv"
       }
+    },
+    {
+      "id": 1002,
+      "type": "shader.camera_matrices",
+      "pos": [
+        76,
+        -8
+      ],
+      "params": {}
+    },
+    {
+      "id": 1003,
+      "type": "shader.register_matrix",
+      "pos": [
+        328,
+        72
+      ],
+      "params": {
+        "index": 4,
+        "stage": "vs"
+      }
     }
   ],
   "links": [
-    {
-      "from": {
-        "node": 1,
-        "port": 0
-      },
-      "to": {
-        "node": 3,
-        "port": 0
-      }
-    },
     {
       "from": {
         "node": 3,
@@ -82,6 +93,36 @@
         "node": 2,
         "port": 0
       }
+    },
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 1003,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 1002,
+        "port": 2
+      },
+      "to": {
+        "node": 1003,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 1003,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
     }
   ],
   "annotations": [
@@ -90,11 +131,11 @@
       "kind": "group",
       "pos": [
         44,
-        78
+        -48
       ],
       "size": [
-        756,
-        130
+        964,
+        256
       ],
       "color": [
         0.25,

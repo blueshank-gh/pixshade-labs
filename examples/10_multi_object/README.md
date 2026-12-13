@@ -15,7 +15,7 @@ Three spheres appear at different depths, each with its own material, and the ba
 ## Try
 
 - Change the Shader graph, surface, or transform on any `scene.object` node in `graphs/scene.json`.
-- Change the fog color, near, far, density, max density, mode, or radial values in `graphs/fogpost.json`.
+- Change the fog color, near, far, density, max density, or mode in `graphs/fogpost.json`.
 - Add another `scene.object` and wire it into `scene.group`.
 - Swap `fogpost` for another post shader on the `post.stage` node.
 
@@ -31,9 +31,15 @@ The transform feeds that object's `cModel`, `cModelViewProj`, and `cViewModel`.\
 | --- | --- |
 | `c0` | fog color |
 | `c1` | `(near, far, density, max density)` |
-| `c2` | `(mode, radial strength)`, mode `0` linear, `1` exp, `2` exp2 |
+| `c2` | `(mode)`, mode `0` linear, `1` exp, `2` exp2 |
+| `c10` | eye position |
+| `c11`-`c14` | view-projection matrix |
+| `c15`-`c18` | inverse view-projection matrix |
 
-Edit the Color and Float nodes in `fogpost` for defaults.\
-A register edited in the Material tab becomes an override and wins over the graph until it is reset.
+The graph binds the camera values with the Camera nodes and Register /
+Register Matrix nodes. Edit the Color and Float nodes in `fogpost` for
+defaults.\
+A register edited in the Material tab becomes an override and wins over the
+graph until it is reset.
 
 

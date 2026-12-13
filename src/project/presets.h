@@ -1,7 +1,7 @@
 #pragma once
 
+#include "backends/d3d9/backend.h"
 #include "core/sampler.h"
-#include "render/renderer.h"
 #include "render/surfaces.h"
 
 #include <array>

@@ -7,7 +7,7 @@
       "id": 1,
       "type": "shader.program",
       "pos": [
-        80,
+        75,
         120
       ],
       "params": {
@@ -20,10 +20,31 @@
       "id": 2,
       "type": "shader.material_output",
       "pos": [
-        460,
-        120
+        680,
+        104
       ],
       "params": {}
+    },
+    {
+      "id": 4,
+      "type": "shader.camera_matrices",
+      "pos": [
+        332,
+        -16
+      ],
+      "params": {}
+    },
+    {
+      "id": 5,
+      "type": "shader.register_matrix",
+      "pos": [
+        504,
+        100
+      ],
+      "params": {
+        "index": 4,
+        "stage": "vs"
+      }
     }
   ],
   "links": [
@@ -33,7 +54,27 @@
         "port": 0
       },
       "to": {
+        "node": 5,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 5,
+        "port": 0
+      },
+      "to": {
         "node": 2,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "port": 2
+      },
+      "to": {
+        "node": 5,
         "port": 0
       }
     }

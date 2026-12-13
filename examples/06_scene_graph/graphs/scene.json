@@ -190,5 +190,47 @@
         "port": 0
       }
     }
+  ],
+  "annotations": [
+    {
+      "id": 9,
+      "kind": "group",
+      "pos": [
+        -184,
+        52
+      ],
+      "size": [
+        907,
+        256
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "Group",
+      "z": -1
+    },
+    {
+      "id": 10,
+      "kind": "comment",
+      "pos": [
+        -176,
+        -64
+      ],
+      "size": [
+        360,
+        160
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "This is called the scene graph, you can use this to define meshes or even word geometry.\nHere we are generating three spheres with a transform allowing you to move the position of all of them.",
+      "z": 0
+    }
   ]
 }

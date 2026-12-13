@@ -6,7 +6,16 @@
   "target": {
     "api": "d3d9",
     "vs": "vs_3_0",
-    "ps": "ps_3_0"
+    "ps": "ps_3_0",
+    "dx9Compatibility": false,
+    "optimization": 1,
+    "columnMajor": false,
+    "debugInfo": false,
+    "warningsAsErrors": false,
+    "ieeeStrict": false,
+    "avoidFlowControl": false,
+    "preferFlowControl": false,
+    "partialPrecision": false
   },
   "shaderRoots": [
     "shaders"

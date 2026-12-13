@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace psl
@@ -219,21 +220,6 @@ namespace psl
 
         update_model_translation();
 
-        SourceState state;
-        state.world = translation(surface_params.model_translation);
-        state.view = camera.view();
-        state.eye = camera.eye;
-        float aspect = static_cast<float>(scene_width) / static_cast<float>(std::max(scene_height, 1));
-        state.projection = camera.projection(aspect);
-        state.view_projection = state.view * state.projection;
-        state.model_view_projection = state.world * state.view_projection;
-        state.view_model = state.world * state.view;
-        state.sun_direction = normalize(surface_params.sun_direction);
-        state.sun_color = surface_params.sun_color;
-        state.sun_intensity = surface_params.sun_intensity;
-        state.ambient = surface_params.ambient_color;
-
-        fill_vertex_constants(vs_registers, state);
         apply_overrides(vs_registers, vertex_edit.overrides);
         apply_overrides(ps_registers, pixel_edit.overrides);
     }
@@ -295,6 +281,8 @@ namespace psl
 
         auto recover_device = [&]() {
             sample_flags = static_cast<std::uint16_t>(sample_flags | FrameSampleFlagDeviceReset);
+            d3d11_preview.destroy();
+            d3d12_preview.destroy();
             if (ui_initialized)
             {
                 ImGui_ImplDX9_InvalidateDeviceObjects();
@@ -310,7 +298,7 @@ namespace psl
             {
                 ImGui_ImplDX9_CreateDeviceObjects();
             }
-            compile_active();
+            reload_after_reset();
             return true;
         };
 
@@ -323,9 +311,14 @@ namespace psl
                 ImGui_ImplDX9_InvalidateDeviceObjects();
             }
             std::string frame_error;
+            const std::uint64_t reset_before = renderer.reset_count();
             if (!renderer.set_presentation_interval(vsync ? D3DPRESENT_INTERVAL_DEFAULT : D3DPRESENT_INTERVAL_IMMEDIATE, frame_error))
             {
                 status = frame_error;
+            }
+            else if (renderer.reset_count() != reset_before)
+            {
+                reload_after_reset();
             }
             if (ui_initialized)
             {
@@ -425,19 +418,63 @@ namespace psl
             camera, frame_aspect, frame_params, scene_result.lighting ? &*scene_result.lighting : nullptr, Mat4::identity());
 
         auto item_vertex_registers = [&](const MaterialPass& pass, const Mat4& world) {
+            if (pass.builtin_mesh)
+            {
+                std::array<Vec4, 256> registers{};
+                SourceState item_state = frame_state;
+                item_state.world = world;
+                item_state.model_view_projection = world * item_state.view_projection;
+                item_state.view_model = world * item_state.view;
+                fill_vertex_constants(registers, item_state);
+                return registers;
+            }
             if (pass.vertex.empty())
             {
                 return pass.vertex_registers;
             }
             auto registers = vs_edits[pass.vertex].base;
-            SourceState item_state = frame_state;
-            item_state.world = world;
-            item_state.model_view_projection = world * item_state.view_projection;
-            item_state.view_model = world * item_state.view;
-            fill_vertex_constants(registers, item_state);
+            if (pass.source_vertex_block)
+            {
+                SourceState item_state = frame_state;
+                item_state.world = world;
+                item_state.model_view_projection = world * item_state.view_projection;
+                item_state.view_model = world * item_state.view;
+                fill_vertex_constants(registers, item_state);
+            }
             apply_overrides(registers, vs_edits[pass.vertex].overrides);
             copy_written(registers, pass.vertex_registers, pass.vertex_written);
+            if (pass.vertex_written[4])
+            {
+                Mat4 camera_mvp{};
+                for (int row = 0; row < 4; ++row)
+                {
+                    const Vec4& value = registers[4 + row];
+                    camera_mvp.m[row][0] = value.x;
+                    camera_mvp.m[row][1] = value.y;
+                    camera_mvp.m[row][2] = value.z;
+                    camera_mvp.m[row][3] = value.w;
+                }
+                const Mat4 mvp = world * camera_mvp;
+                for (int row = 0; row < 4; ++row)
+                {
+                    registers[4 + row] = mvp.row(row);
+                }
+            }
             apply_overrides(registers, vs_edits[pass.vertex].overrides);
+            return registers;
+        };
+
+        auto mesh_program_pixel_registers = [&](const MaterialPass& pass) {
+            std::array<Vec4, 224> registers{};
+            const MeshProgramSettings& settings = pass.mesh_program;
+            registers[0] = Vec4(
+                static_cast<float>(static_cast<int>(settings.mode)), settings.vertex_color ? 1.0f : 0.0f, settings.sun_strength,
+                settings.ambient_strength);
+            registers[1] = Vec4(settings.base_color.x, settings.base_color.y, settings.base_color.z, settings.two_sided ? 1.0f : 0.0f);
+            const Vec3 sun = frame_state.sun_color * frame_state.sun_intensity;
+            registers[2] = Vec4(sun.x, sun.y, sun.z, 1.0f);
+            registers[3] = Vec4(-frame_state.sun_direction.x, -frame_state.sun_direction.y, -frame_state.sun_direction.z, 0.0f);
+            registers[4] = Vec4(frame_state.ambient.x, frame_state.ambient.y, frame_state.ambient.z, 0.0f);
             return registers;
         };
 
@@ -471,7 +508,7 @@ namespace psl
         auto draw_material = [&](const Mesh& target_mesh, std::uint64_t target_revision, bool screen_mode, const std::string& pixel_name,
                                  const std::string& vertex_name, const RenderState& state, const std::array<Vec4, 256>& vertex_registers,
                                  const std::array<Vec4, 224>& pixel_registers, const std::map<int, std::string>& samplers,
-                                 const std::map<int, std::string>* vertex_samplers, bool post_process = false) {
+                                 const std::map<int, std::string>* vertex_samplers) {
             ShaderEntry* pixel = library.find(pixel_name);
             ShaderEntry* vertex = library.find(vertex_name);
 
@@ -504,12 +541,6 @@ namespace psl
             request.pixel_constants = &pixel_registers;
             request.state = state;
             request.screen = screen_mode;
-            request.post_process = post_process;
-            if (post_process)
-            {
-                const float far_plane = std::max(camera.far_plane, 0.0001f);
-                request.post_params = Vec4(camera.near_plane, far_plane, 1.0f / far_plane, 0.0f);
-            }
             request.textures = bind_textures(pixel_name, samplers);
             request.vertex_int_constants = &vertex_int_constants;
             request.pixel_int_constants = &pixel_int_constants;
@@ -585,8 +616,14 @@ namespace psl
             ? draw_targets.front().material->passes.front().state
             : render_state;
 
+        const bool is_d3d11 = graphics_api == GraphicsApi::D3d11;
+        const bool is_d3d12 = graphics_api == GraphicsApi::D3d12;
+        const bool modern_preview = is_d3d11 || is_d3d12;
+        const bool live_preview = graphics_api_has_live_preview(graphics_api);
+
         bool post_enabled = false;
-        if (preview_material && !targets_are_screen && !post_results.empty() && renderer.post_process_available())
+        const bool post_backend = modern_preview ? true : renderer.post_process_available();
+        if (preview_material && !targets_are_screen && !post_results.empty() && post_backend)
         {
             if (post_mesh.vertices.empty())
             {
@@ -595,19 +632,251 @@ namespace psl
             post_mesh_revision = 0x7fffffffffffffffull;
             post_enabled = true;
         }
+        if (!live_preview && !modern_preview)
+        {
+            post_enabled = false;
+        }
+
+        auto render_modern_preview = [&](auto& preview) -> void {
+            using Preview = std::remove_reference_t<decltype(preview)>;
+            using Extras = typename Preview::StageExtras;
+            {
+                const Mesh* preview_mesh = &mesh;
+                uint64_t preview_revision = mesh_revision;
+                Mat4 preview_view_projection = frame_state.model_view_projection;
+                if (preview_material && !draw_targets.empty())
+                {
+                    const DrawTarget& target = draw_targets.front();
+                    preview_mesh = target.mesh;
+                    preview_revision = target.revision;
+                    preview_view_projection = target.world * frame_state.view_projection;
+                }
+
+                std::string preview_error;
+                if (!preview.available() || preview.width() != scene_width || preview.height() != scene_height)
+                {
+                    const bool ready = preview.available() ? preview.resize(scene_width, scene_height, preview_error)
+                                                           : preview.create(renderer.device(), scene_width, scene_height, preview_error);
+                    if (!ready)
+                    {
+                        status = preview_error;
+                    }
+                }
+                if (preview.available())
+                {
+                    bool rendered = preview.begin_scene(clear_state.clear_color);
+                    if (rendered && gradient_background)
+                    {
+                        preview.draw_background(clear_state.clear_color);
+                    }
+                    if (rendered && !project_loaded)
+                    {
+                        const float water_aspect = static_cast<float>(scene_width) / static_cast<float>(std::max(scene_height, 1));
+                        preview.draw_water(menu_time, water_aspect);
+                        rendered = preview.end_scene(preview_error);
+                    }
+                    else if (rendered)
+                    {
+                        if (preview_material)
+                        {
+                            for (const DrawTarget& target : draw_targets)
+                            {
+                                if (target.screen)
+                                {
+                                    continue;
+                                }
+                                for (const MaterialPass& pass : target.material->passes)
+                                {
+                                    const std::map<int, SamplerState> no_states;
+                                    auto state_entry = sampler_states.find(pass.pixel);
+                                    const std::map<int, SamplerState>& pass_states = state_entry != sampler_states.end() ? state_entry->second
+                                                                                                                         : no_states;
+                                    std::array<Vec4, 256> item_registers;
+                                    const std::array<Vec4, 256>* vertex_registers = &pass.vertex_registers;
+                                    if (target.per_item || pass.builtin_mesh)
+                                    {
+                                        item_registers = item_vertex_registers(pass, target.world);
+                                        vertex_registers = &item_registers;
+                                    }
+                                    std::array<Int4, 256> vertex_int{};
+                                    std::array<Int4, 224> pixel_int{};
+                                    std::array<Bool4, 256> vertex_bool{};
+                                    std::array<Bool4, 224> pixel_bool{};
+                                    if (auto it = vs_int_registers.find(pass.vertex); it != vs_int_registers.end())
+                                    {
+                                        apply_int_map(vertex_int, it->second);
+                                    }
+                                    if (auto it = ps_int_registers.find(pass.pixel); it != ps_int_registers.end())
+                                    {
+                                        apply_int_map(pixel_int, it->second);
+                                    }
+                                    if (auto it = vs_bool_registers.find(pass.vertex); it != vs_bool_registers.end())
+                                    {
+                                        apply_bool_map(vertex_bool, it->second);
+                                    }
+                                    if (auto it = ps_bool_registers.find(pass.pixel); it != ps_bool_registers.end())
+                                    {
+                                        apply_bool_map(pixel_bool, it->second);
+                                    }
+                                    Extras extras;
+                                    extras.vertex_int = &vertex_int;
+                                    extras.pixel_int = &pixel_int;
+                                    extras.vertex_bool = &vertex_bool;
+                                    extras.pixel_bool = &pixel_bool;
+                                    extras.vertex_samplers = &pass.vertex_samplers;
+                                    extras.vertex_sampler_states = &vertex_sampler_states;
+                                    if (!preview.render_pass(
+                                            library, textures, *target.mesh, target.revision, pass.vertex, pass.pixel, *vertex_registers,
+                                            pass.pixel_registers, pass.samplers, pass_states, pass.state, preview_error, false, extras))
+                                    {
+                                        rendered = false;
+                                        break;
+                                    }
+                                }
+                                if (!rendered)
+                                {
+                                    break;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            const std::map<int, SamplerState> no_states;
+                            auto state_entry = sampler_states.find(ps_name);
+                            const std::map<int, SamplerState>& pixel_states = state_entry != sampler_states.end() ? state_entry->second : no_states;
+                            std::array<Int4, 256> vertex_int{};
+                            std::array<Int4, 224> pixel_int{};
+                            std::array<Bool4, 256> vertex_bool{};
+                            std::array<Bool4, 224> pixel_bool{};
+                            if (auto it = vs_int_registers.find(vs_name); it != vs_int_registers.end())
+                            {
+                                apply_int_map(vertex_int, it->second);
+                            }
+                            if (auto it = ps_int_registers.find(ps_name); it != ps_int_registers.end())
+                            {
+                                apply_int_map(pixel_int, it->second);
+                            }
+                            if (auto it = vs_bool_registers.find(vs_name); it != vs_bool_registers.end())
+                            {
+                                apply_bool_map(vertex_bool, it->second);
+                            }
+                            if (auto it = ps_bool_registers.find(ps_name); it != ps_bool_registers.end())
+                            {
+                                apply_bool_map(pixel_bool, it->second);
+                            }
+                            Extras extras;
+                            extras.vertex_int = &vertex_int;
+                            extras.pixel_int = &pixel_int;
+                            extras.vertex_bool = &vertex_bool;
+                            extras.pixel_bool = &pixel_bool;
+                            extras.vertex_samplers = &vertex_sampler_choices;
+                            extras.vertex_sampler_states = &vertex_sampler_states;
+                            rendered = preview.render_pass(
+                                library, textures, mesh, mesh_revision, vs_name, ps_name, vs_registers, ps_registers, sampler_choices[ps_name],
+                                pixel_states, render_state, preview_error, false, extras);
+                        }
+                        if (rendered && post_enabled)
+                        {
+                            rendered = preview.begin_post_chain(preview_error);
+                            for (const MaterialResult& stage : post_results)
+                            {
+                                if (!rendered)
+                                {
+                                    break;
+                                }
+                                rendered = preview.begin_post_stage(preview_error);
+                                for (const MaterialPass& pass : stage.passes)
+                                {
+                                    if (!rendered)
+                                    {
+                                        break;
+                                    }
+                                    RenderState post_state = pass.state;
+                                    post_state.depth_test = false;
+                                    post_state.depth_write = false;
+                                    post_state.cull = CullMode::None;
+                                    post_state.wireframe = false;
+                                    const std::map<int, SamplerState> post_no_states;
+                                    auto post_state_entry = sampler_states.find(pass.pixel);
+                                    const std::map<int, SamplerState>& post_pass_states = post_state_entry != sampler_states.end()
+                                        ? post_state_entry->second
+                                        : post_no_states;
+                                    std::array<Int4, 256> post_vertex_int{};
+                                    std::array<Int4, 224> post_pixel_int{};
+                                    std::array<Bool4, 256> post_vertex_bool{};
+                                    std::array<Bool4, 224> post_pixel_bool{};
+                                    if (auto it = vs_int_registers.find(pass.vertex); it != vs_int_registers.end())
+                                    {
+                                        apply_int_map(post_vertex_int, it->second);
+                                    }
+                                    if (auto it = ps_int_registers.find(pass.pixel); it != ps_int_registers.end())
+                                    {
+                                        apply_int_map(post_pixel_int, it->second);
+                                    }
+                                    if (auto it = vs_bool_registers.find(pass.vertex); it != vs_bool_registers.end())
+                                    {
+                                        apply_bool_map(post_vertex_bool, it->second);
+                                    }
+                                    if (auto it = ps_bool_registers.find(pass.pixel); it != ps_bool_registers.end())
+                                    {
+                                        apply_bool_map(post_pixel_bool, it->second);
+                                    }
+                                    Extras post_extras;
+                                    post_extras.vertex_int = &post_vertex_int;
+                                    post_extras.pixel_int = &post_pixel_int;
+                                    post_extras.vertex_bool = &post_vertex_bool;
+                                    post_extras.pixel_bool = &post_pixel_bool;
+                                    post_extras.vertex_samplers = &pass.vertex_samplers;
+                                    post_extras.vertex_sampler_states = &vertex_sampler_states;
+                                    rendered = preview.render_pass(
+                                        library, textures, post_mesh, post_mesh_revision, pass.vertex, pass.pixel, pass.vertex_registers,
+                                        pass.pixel_registers, pass.samplers, post_pass_states, post_state, preview_error, true, post_extras);
+                                }
+                                if (rendered)
+                                {
+                                    preview.end_post_stage();
+                                }
+                            }
+                            if (rendered)
+                            {
+                                rendered = preview.end_post_chain(preview_error);
+                            }
+                        }
+                        else if (rendered)
+                        {
+                            rendered = preview.end_scene(preview_error);
+                        }
+                    }
+                    if (!rendered
+                        && !preview.render(*preview_mesh, preview_revision, preview_view_projection, clear_state.clear_color, preview_error))
+                    {
+                        status = preview_error;
+                    }
+                }
+            }
+        };
+
+        if (is_d3d11)
+        {
+            render_modern_preview(d3d11_preview);
+        }
+        else if (is_d3d12)
+        {
+            render_modern_preview(d3d12_preview);
+        }
 
         prepare_ms += elapsed_ms(prepare_begin, now());
 
         double scene_ms = 0.0;
         const auto scene_begin = now();
-        if (!renderer.begin_scene(clear_state, post_enabled))
+        if (!renderer.begin_scene(clear_state, live_preview && post_enabled))
         {
             const bool recovered = !renderer.device_lost() || recover_device();
             record_frame(tick_ms, workflow_ms, prepare_ms, elapsed_ms(scene_begin, now()), 0.0, 0.0);
             return recovered;
         }
 
-        if (post_enabled)
+        if (post_enabled && live_preview)
         {
             std::string depth_error;
             if (!renderer.begin_depth(camera.near_plane, camera.far_plane, depth_error))
@@ -622,7 +891,7 @@ namespace psl
                 const MaterialPass& pass = target.material->passes.front();
                 std::array<Vec4, 256> item_registers;
                 const std::array<Vec4, 256>* registers = &pass.vertex_registers;
-                if (target.per_item)
+                if (target.per_item || pass.builtin_mesh)
                 {
                     item_registers = item_vertex_registers(pass, target.world);
                     registers = &item_registers;
@@ -641,11 +910,11 @@ namespace psl
             }
         }
 
-        if (gradient_background)
+        if (live_preview && gradient_background)
         {
             renderer.draw_background(clear_state.clear_color);
         }
-        if (preview_material)
+        if (live_preview && preview_material)
         {
             for (const DrawTarget& target : draw_targets)
             {
@@ -653,10 +922,22 @@ namespace psl
                 {
                     std::array<Vec4, 256> item_registers;
                     const std::array<Vec4, 256>* registers = &pass.vertex_registers;
-                    if (target.per_item)
+                    if (target.per_item || pass.builtin_mesh)
                     {
                         item_registers = item_vertex_registers(pass, target.world);
                         registers = &item_registers;
+                    }
+                    if (pass.builtin_mesh)
+                    {
+                        const std::array<Vec4, 224> pixel_registers = mesh_program_pixel_registers(pass);
+                        DrawRequest request;
+                        request.vertex_shader = renderer.mesh_vertex_shader();
+                        request.pixel_shader = renderer.mesh_pixel_shader();
+                        request.vertex_constants = registers;
+                        request.pixel_constants = &pixel_registers;
+                        request.state = pass.state;
+                        renderer.draw(*target.mesh, target.revision, request);
+                        continue;
                     }
                     draw_material(
                         *target.mesh, target.revision, target.screen, pass.pixel, pass.vertex, pass.state, *registers, pass.pixel_registers,
@@ -664,12 +945,12 @@ namespace psl
                 }
             }
         }
-        else
+        else if (live_preview)
         {
             draw_material(
                 mesh, mesh_revision, render_screen, ps_name, vs_name, render_state, vs_registers, ps_registers, sampler_choices[ps_name], nullptr);
         }
-        if (post_enabled)
+        if (post_enabled && live_preview)
         {
             std::string post_error;
             if (renderer.begin_post_chain(post_error))
@@ -690,7 +971,7 @@ namespace psl
                         state.wireframe = false;
                         draw_material(
                             post_mesh, post_mesh_revision, true, pass.pixel, pass.vertex, state, pass.vertex_registers, pass.pixel_registers,
-                            pass.samplers, &pass.vertex_samplers, true);
+                            pass.samplers, &pass.vertex_samplers);
                     }
                     renderer.end_post_stage();
                 }
@@ -704,7 +985,7 @@ namespace psl
                 status = post_error;
             }
         }
-        if (!project_loaded)
+        if (!project_loaded && !modern_preview)
         {
             const float water_aspect = static_cast<float>(renderer.scene_width()) / static_cast<float>(std::max(renderer.scene_height(), 1));
             renderer.draw_water_background(menu_time, water_aspect);

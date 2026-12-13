@@ -8,7 +8,7 @@
       "type": "shader.program",
       "pos": [
         70,
-        120
+        232
       ],
       "params": {
         "name": "Main",
@@ -20,8 +20,8 @@
       "id": 2,
       "type": "shader.material_output",
       "pos": [
-        560,
-        120
+        696,
+        104
       ],
       "params": {}
     },
@@ -29,8 +29,8 @@
       "id": 3,
       "type": "shader.color",
       "pos": [
-        76,
-        248
+        316,
+        104
       ],
       "params": {
         "color": [
@@ -45,13 +45,34 @@
       "id": 4,
       "type": "shader.register",
       "pos": [
-        348,
-        168
+        508,
+        104
       ],
       "params": {
         "index": 0,
         "stage": "ps",
         "component": "all"
+      }
+    },
+    {
+      "id": 1002,
+      "type": "shader.camera_matrices",
+      "pos": [
+        76,
+        104
+      ],
+      "params": {}
+    },
+    {
+      "id": 1003,
+      "type": "shader.register_matrix",
+      "pos": [
+        316,
+        184
+      ],
+      "params": {
+        "index": 4,
+        "stage": "vs"
       }
     }
   ],
@@ -68,22 +89,42 @@
     },
     {
       "from": {
-        "node": 1,
-        "port": 0
-      },
-      "to": {
-        "node": 4,
-        "port": 1
-      }
-    },
-    {
-      "from": {
         "node": 4,
         "port": 0
       },
       "to": {
         "node": 2,
         "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 1003,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 1002,
+        "port": 2
+      },
+      "to": {
+        "node": 1003,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 1003,
+        "port": 0
+      },
+      "to": {
+        "node": 4,
+        "port": 1
       }
     }
   ],
@@ -93,11 +134,11 @@
       "kind": "group",
       "pos": [
         44,
-        78
+        64
       ],
       "size": [
-        676,
-        242
+        804,
+        256
       ],
       "color": [
         0.25,

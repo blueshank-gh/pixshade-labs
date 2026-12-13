@@ -272,9 +272,15 @@ namespace psl
             return true;
         }
 
+        void register_shader_constants(NodeRegistry& registry);
         void register_shader_math(NodeRegistry& registry);
         void register_shader_math_extended(NodeRegistry& registry);
+        void register_shader_inputs(NodeRegistry& registry);
+        void register_shader_vector(NodeRegistry& registry);
+        void register_shader_matrix(NodeRegistry& registry);
+        void register_shader_bindings(NodeRegistry& registry);
         void register_shader_material(NodeRegistry& registry);
+        void register_shader_camera(NodeRegistry& registry);
         void register_shader_lua(NodeRegistry& registry);
         void register_scene_nodes(NodeRegistry& registry);
     } // namespace graph_detail

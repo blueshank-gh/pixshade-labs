@@ -328,6 +328,14 @@ namespace psl
         return result;
     }
 
+    Value Value::make_matrix(const Mat4& value)
+    {
+        Value result;
+        result.type = PortType::Matrix;
+        result.matrix = value;
+        return result;
+    }
+
     Value Value::make_texture(const std::string& id)
     {
         Value result;

@@ -11,6 +11,7 @@ namespace psl
     {
         bool include_displacements = true;
         bool include_sky = false;
+        bool include_water = false;
     };
 
     struct BspMapInfo

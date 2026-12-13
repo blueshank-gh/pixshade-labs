@@ -7,8 +7,8 @@
       "id": 1,
       "type": "shader.program",
       "pos": [
-        -115,
-        104
+        -275,
+        184
       ],
       "params": {
         "name": "Main",
@@ -21,7 +21,7 @@
       "type": "shader.material_output",
       "pos": [
         456,
-        88
+        136
       ],
       "params": {}
     },
@@ -29,8 +29,8 @@
       "id": 3,
       "type": "shader.render_state",
       "pos": [
-        76,
-        104
+        104,
+        184
       ],
       "params": {
         "blend": "additive",
@@ -44,8 +44,8 @@
       "id": 4,
       "type": "shader.color",
       "pos": [
-        76,
-        40
+        108,
+        120
       ],
       "params": {
         "color": [
@@ -60,13 +60,34 @@
       "id": 5,
       "type": "shader.register",
       "pos": [
-        268,
-        84
+        284,
+        132
       ],
       "params": {
         "index": 0,
         "stage": "ps",
         "component": "all"
+      }
+    },
+    {
+      "id": 101,
+      "type": "shader.camera_matrices",
+      "pos": [
+        -276,
+        56
+      ],
+      "params": {}
+    },
+    {
+      "id": 102,
+      "type": "shader.register_matrix",
+      "pos": [
+        -72,
+        136
+      ],
+      "params": {
+        "index": 4,
+        "stage": "vs"
       }
     }
   ],
@@ -78,16 +99,6 @@
       },
       "to": {
         "node": 5,
-        "port": 0
-      }
-    },
-    {
-      "from": {
-        "node": 1,
-        "port": 0
-      },
-      "to": {
-        "node": 3,
         "port": 0
       }
     },
@@ -110,6 +121,36 @@
         "node": 2,
         "port": 0
       }
+    },
+    {
+      "from": {
+        "node": 1,
+        "port": 0
+      },
+      "to": {
+        "node": 102,
+        "port": 1
+      }
+    },
+    {
+      "from": {
+        "node": 101,
+        "port": 2
+      },
+      "to": {
+        "node": 102,
+        "port": 0
+      }
+    },
+    {
+      "from": {
+        "node": 102,
+        "port": 0
+      },
+      "to": {
+        "node": 3,
+        "port": 0
+      }
     }
   ],
   "annotations": [
@@ -117,21 +158,41 @@
       "id": 100,
       "kind": "comment",
       "pos": [
-        -120,
-        -64
+        -304,
+        -96
       ],
       "size": [
         560,
         112
       ],
       "color": [
-        0.95,
-        0.72,
-        0.3,
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
         1
       ],
-      "text": "Render state: additive blend adds the glow; cull none shows the plane from both sides; depth test and depth write off keep it from occluding other objects. c0 is the glow color and alpha used by the radial falloff in glow_ps30.",
+      "text": "Render state: additive blend adds the glow.\nCull none shows the plane from both sides.\nDepth test and depth write off keep it from occluding other objects.\nc0 is the glow color and alpha used by the radial falloff in glow_ps30.",
       "z": 0
+    },
+    {
+      "id": 7,
+      "kind": "group",
+      "pos": [
+        -312,
+        20
+      ],
+      "size": [
+        951,
+        276
+      ],
+      "color": [
+        0.949999988079071,
+        0.7200000286102295,
+        0.30000001192092896,
+        1
+      ],
+      "text": "Group",
+      "z": -1
     }
   ]
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/graphics_api.h"
+
 #include <cstdint>
 #include <d3d9.h>
 #include <map>
@@ -36,6 +38,18 @@ namespace psl
         std::map<std::string, std::string> macros;
     };
 
+    struct ShaderCompileOptions
+    {
+        int optimization = 1;
+        bool column_major = false;
+        bool debug_info = false;
+        bool warnings_as_errors = false;
+        bool ieee_strict = false;
+        bool avoid_flow_control = false;
+        bool prefer_flow_control = false;
+        bool partial_precision = false;
+    };
+
     struct ShaderLibraryConfig
     {
         std::vector<std::string> roots;
@@ -47,6 +61,9 @@ namespace psl
         bool recursive_includes = true;
         std::string vertex_profile = "vs_3_0";
         std::string pixel_profile = "ps_3_0";
+        GraphicsApi api = GraphicsApi::D3d9;
+        bool dx9_compatibility = false;
+        ShaderCompileOptions options;
     };
 
     enum class ShaderExportFormat
@@ -72,6 +89,20 @@ namespace psl
         int index = 0;
     };
 
+    struct ConstantBufferInfo
+    {
+        std::string name;
+        int bind_point = -1;
+        int size_bytes = 0;
+    };
+
+    struct ResourceBindingInfo
+    {
+        std::string name;
+        int bind_point = 0;
+        std::string type;
+    };
+
     struct ShaderEntry
     {
         std::string logical;
@@ -89,6 +120,9 @@ namespace psl
         double compile_ms = 0.0;
         std::vector<ConstantInfo> constants;
         std::vector<SamplerInfo> samplers;
+        std::vector<ConstantBufferInfo> constant_buffers;
+        std::vector<ResourceBindingInfo> resource_bindings;
+        std::vector<uint8_t> bytecode;
         std::vector<std::string> dependencies;
         std::map<std::string, uint64_t> dependency_stamps;
         ComPtr<IDirect3DVertexShader9> vertex_shader;

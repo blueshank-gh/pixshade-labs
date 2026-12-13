@@ -12,81 +12,6 @@ namespace psl
         {
             {
                 NodeDef def;
-                def.type = "shader.register";
-                def.label = "Register";
-                def.category = "Bindings";
-                def.kind = GraphKind::Shader;
-                def.params = {
-                    int_param("index", "Index", 0, 0, 255),
-                    enum_param("stage", "Stage", "ps", { "ps", "vs" }),
-                    enum_param("component", "Component", "all", { "all", "x", "y", "z", "w" }),
-                };
-                def.inputs = { { "Value", PortType::Vec4 }, { "Pass", PortType::Pass } };
-                def.outputs = { { "Pass", PortType::Pass } };
-                def.evaluate = [](const Node& node, const std::vector<Value>& inputs, EvalContext&, std::vector<Value>& outputs, std::string& error) {
-                    if (!require_outputs(node, outputs, 1, error))
-                    {
-                        return false;
-                    }
-                    int index = param_int(node.params, "index", 0);
-                    bool vertex = param_string(node.params, "stage", "ps") == "vs";
-                    int limit = vertex ? 256 : 224;
-                    if (index < 0 || index >= limit)
-                    {
-                        error = "register index is out of range";
-                        return false;
-                    }
-                    Value value_source = inputs.empty() ? Value() : inputs[0];
-                    std::string component = param_string(node.params, "component", "all");
-                    auto write = [&](Vec4& target, std::uint8_t& written) {
-                        if (component == "x")
-                        {
-                            target.x = scalar_value(value_source);
-                            written = static_cast<std::uint8_t>(written | 1u);
-                        }
-                        else if (component == "y")
-                        {
-                            target.y = scalar_value(value_source);
-                            written = static_cast<std::uint8_t>(written | 2u);
-                        }
-                        else if (component == "z")
-                        {
-                            target.z = scalar_value(value_source);
-                            written = static_cast<std::uint8_t>(written | 4u);
-                        }
-                        else if (component == "w")
-                        {
-                            target.w = scalar_value(value_source);
-                            written = static_cast<std::uint8_t>(written | 8u);
-                        }
-                        else
-                        {
-                            target = vec4_value(value_source);
-                            written = 0xFu;
-                        }
-                    };
-
-                    if (inputs.size() < 2 || !inputs[1].pass)
-                    {
-                        outputs[0] = Value::make_pass(nullptr);
-                        return true;
-                    }
-                    if (inputs[1].pass->passes.empty())
-                    {
-                        error = "register node has an empty pass";
-                        return false;
-                    }
-                    MaterialPass& pass = inputs[1].pass->passes.back();
-                    Vec4& target = vertex ? pass.vertex_registers[index] : pass.pixel_registers[index];
-                    std::uint8_t& written = vertex ? pass.vertex_written[index] : pass.pixel_written[index];
-                    write(target, written);
-                    outputs[0] = Value::make_pass(inputs[1].pass);
-                    return true;
-                };
-                registry.add(std::move(def));
-            }
-            {
-                NodeDef def;
                 def.type = "shader.sampler";
                 def.label = "Sampler";
                 def.category = "Bindings";
@@ -264,6 +189,62 @@ namespace psl
                     pass.name = param_string(node.params, "name", "Main");
                     pass.pixel = pixel;
                     pass.vertex = vertex;
+                    pass.state = context.host ? context.host->render_state : RenderState{};
+                    pass.valid = true;
+                    list->passes.push_back(std::move(pass));
+                    outputs[0] = Value::make_pass(std::move(list));
+                    return true;
+                };
+                registry.add(std::move(def));
+            }
+            {
+                NodeDef def;
+                def.type = "shader.mesh_program";
+                def.label = "Mesh Program";
+                def.category = "Output";
+                def.kind = GraphKind::Shader;
+                def.params = {
+                    enum_param("mode", "Mode", "unlit", { "lit", "unlit", "normal", "uv" }),
+                    bool_param("vertex_color", "Vertex color", true),
+                    color_param("base_color", "Base color", Vec3(1.0f, 1.0f, 1.0f)),
+                    float_param("sun_strength", "Sun strength", 1.0, 0.0, 4.0, 0.01),
+                    float_param("ambient_strength", "Ambient strength", 1.0, 0.0, 4.0, 0.01),
+                    bool_param("two_sided", "Two sided", true),
+                };
+                def.outputs = { { "Pass", PortType::Pass } };
+                def.evaluate = [](const Node& node, const std::vector<Value>&, EvalContext& context, std::vector<Value>& outputs,
+                                  std::string& error) {
+                    if (!require_outputs(node, outputs, 1, error))
+                    {
+                        return false;
+                    }
+                    auto list = std::make_shared<MaterialPassList>();
+                    MaterialPass pass;
+                    pass.name = "Mesh";
+                    pass.builtin_mesh = true;
+                    const std::string mode = lowercase(param_string(node.params, "mode", "unlit"));
+                    if (mode == "unlit")
+                    {
+                        pass.mesh_program.mode = MeshProgramMode::Unlit;
+                    }
+                    else if (mode == "normal")
+                    {
+                        pass.mesh_program.mode = MeshProgramMode::Normal;
+                    }
+                    else if (mode == "uv")
+                    {
+                        pass.mesh_program.mode = MeshProgramMode::Uv;
+                    }
+                    else
+                    {
+                        pass.mesh_program.mode = MeshProgramMode::Lit;
+                    }
+                    pass.mesh_program.vertex_color = param_bool(node.params, "vertex_color", true);
+                    const Vec4 base = param_vec4(node.params, "base_color", Vec4(1.0f, 1.0f, 1.0f, 1.0f));
+                    pass.mesh_program.base_color = { base.x, base.y, base.z };
+                    pass.mesh_program.sun_strength = param_float(node.params, "sun_strength", 1.0f);
+                    pass.mesh_program.ambient_strength = param_float(node.params, "ambient_strength", 1.0f);
+                    pass.mesh_program.two_sided = param_bool(node.params, "two_sided", true);
                     pass.state = context.host ? context.host->render_state : RenderState{};
                     pass.valid = true;
                     list->passes.push_back(std::move(pass));

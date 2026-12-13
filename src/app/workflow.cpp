@@ -76,6 +76,11 @@ namespace psl
         bool has_program = false;
         for (const Node& node : document->graph.nodes)
         {
+            if (node.type == "shader.mesh_program")
+            {
+                has_program = true;
+                break;
+            }
             if (node.type == "shader.program" && !node.params.get_string("pixel").empty())
             {
                 has_program = true;
@@ -113,6 +118,9 @@ namespace psl
         host.delta = 1.0 / 60.0;
         host.frame = frame_index;
         host.camera = camera;
+        host.aspect = static_cast<float>(scene_width) / static_cast<float>(std::max(scene_height, 1));
+        host.screen_width = scene_width;
+        host.screen_height = scene_height;
         host.scenario_surface = surface;
         host.scenario_params = &surface_params;
         host.shaders = &library;
@@ -149,7 +157,7 @@ namespace psl
             if (scene.map_scene != scene_is_map)
             {
                 scene_is_map = scene.map_scene;
-                if (scene_is_map)
+                if (scene_is_map && !camera_override)
                 {
                     const float lift = std::max(scene.map_radius * 0.75f, 128.0f);
                     camera.target = Vec3(scene.map_center.x, scene.map_center.y, scene.map_center.z + lift);
@@ -161,38 +169,26 @@ namespace psl
                 }
             }
             scene_result = std::move(scene);
+            const float depth_near = std::clamp(scene_result.map_radius * 0.001f, 1.0f, 64.0f);
+            const float depth_far = std::max(camera.far_plane, std::max(scene_result.map_radius * 3.0f, 5000.0f));
+            bool depth_changed = false;
+            if (scene_result.map_scene && !options.camera_near_set && camera.near_plane < depth_near)
+            {
+                camera.near_plane = depth_near;
+                depth_changed = true;
+            }
+            if (scene_result.map_scene && !options.camera_far_set && camera.far_plane < depth_far)
+            {
+                camera.far_plane = depth_far;
+                depth_changed = true;
+            }
+            if (depth_changed)
+            {
+                camera.update();
+            }
             workflow_scene_dirty = false;
             ++workflow_mesh_revision;
         }
-
-        SurfaceType primary_surface = SurfaceType::Object;
-        SurfaceParams primary_params;
-        if (!scene_result.items.empty())
-        {
-            primary_surface = scene_result.items.front().surface;
-            primary_params = scene_result.items.front().params;
-        }
-
-        Vec3 model_translation = primary_params.model_translation;
-        bool auto_model = primary_params.auto_model_translation;
-        if (auto_model)
-        {
-            if (primary_surface == SurfaceType::Terrain)
-            {
-                model_translation = { primary_params.cover, 0.0f, primary_params.depth };
-            }
-            else if (primary_surface == SurfaceType::Sky || primary_surface == SurfaceType::SkyDome)
-            {
-                model_translation = camera.eye;
-            }
-            else
-            {
-                model_translation = {};
-            }
-        }
-        const float aspect = static_cast<float>(scene_width) / static_cast<float>(std::max(scene_height, 1));
-        SourceState state = make_source_state(
-            camera, aspect, primary_params, scene_result.lighting ? &*scene_result.lighting : nullptr, translation(model_translation));
 
         auto ensure_file_texture = [&](const std::string& id) {
             if (id.rfind("file:", 0) != 0 || textures.get(id) != nullptr)
@@ -211,6 +207,10 @@ namespace psl
         auto finalize_material = [&](MaterialResult& target) -> bool {
             for (MaterialPass& pass : target.passes)
             {
+                if (pass.builtin_mesh)
+                {
+                    continue;
+                }
                 if (pass.pixel.empty())
                 {
                     error = "pass \"" + pass.name + "\" selected no pixel shader";
@@ -247,7 +247,6 @@ namespace psl
                 apply_overrides(pass.pixel_registers, ps_edits[pass.pixel].overrides);
 
                 auto vertex_defaults = vs_edits[pass.vertex].base;
-                fill_vertex_constants(vertex_defaults, state);
                 apply_overrides(vertex_defaults, vs_edits[pass.vertex].overrides);
                 copy_unwritten(pass.vertex_registers, vertex_defaults, pass.vertex_written);
                 apply_overrides(pass.vertex_registers, vs_edits[pass.vertex].overrides);
@@ -255,6 +254,10 @@ namespace psl
 
             for (MaterialPass& pass : target.passes)
             {
+                if (pass.builtin_mesh)
+                {
+                    continue;
+                }
                 ShaderEntry* pixel = library.find(pass.pixel);
                 if (!pixel)
                 {
@@ -306,13 +309,25 @@ namespace psl
             }
         };
 
+        auto make_default_mesh_material = [&]() {
+            MaterialResult material;
+            MaterialPass pass;
+            pass.name = "Mesh";
+            pass.builtin_mesh = true;
+            pass.mesh_program = MeshProgramSettings{};
+            pass.state = render_state;
+            pass.valid = true;
+            material.valid = true;
+            material.passes.push_back(std::move(pass));
+            return material;
+        };
+
         for (std::size_t item_index = 0; item_index < scene_result.items.size(); ++item_index)
         {
             SceneDrawItem& item = scene_result.items[item_index];
             if (item.material.empty())
             {
-                error = "object " + std::to_string(item_index + 1) + " has no shader graph";
-                return false;
+                item.material = kDefaultMeshMaterial;
             }
             add_material(item.material);
             item.revision = workflow_mesh_revision * 0x1000ull + static_cast<std::uint64_t>(item_index) + 1ull;
@@ -327,6 +342,11 @@ namespace psl
         std::map<std::string, MaterialResult> evaluated;
         for (const std::string& material_name : material_names)
         {
+            if (material_name == kDefaultMeshMaterial)
+            {
+                evaluated.emplace(material_name, make_default_mesh_material());
+                continue;
+            }
             GraphDocument* document = nullptr;
             for (GraphDocument& candidate : shader_graphs)
             {
@@ -443,7 +463,7 @@ namespace psl
             bool post_compatible = true;
             for (const MaterialPass& pass : post.passes)
             {
-                if (!pass.vertex.empty())
+                if (pass.builtin_mesh || !pass.vertex.empty())
                 {
                     post_compatible = false;
                     break;

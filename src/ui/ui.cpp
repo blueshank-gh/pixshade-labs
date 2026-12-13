@@ -245,6 +245,51 @@ namespace psl
                 }
                 ImGui::EndMenu();
             }
+            if (ImGui::BeginMenu("Engine"))
+            {
+                if (ImGui::BeginMenu("DirectX Target"))
+                {
+                    const GraphicsApi api_options[] = { GraphicsApi::D3d9, GraphicsApi::D3d11, GraphicsApi::D3d12 };
+                    for (GraphicsApi option : api_options)
+                    {
+                        std::string label = graphics_api_label(option);
+                        if (ImGui::MenuItem(label.c_str(), nullptr, option == graphics_api))
+                        {
+                            set_graphics_api(option);
+                        }
+                    }
+                    ImGui::EndMenu();
+                }
+                ImGui::Separator();
+                ShaderCompileOptions compile_options = project.manifest().compile_options;
+                bool options_changed = false;
+                const char* const optimization_labels[] = { "0 (none)", "1", "2", "3" };
+                int optimization = std::clamp(compile_options.optimization, 0, 3);
+                if (ImGui::Combo("Optimization", &optimization, optimization_labels, 4))
+                {
+                    compile_options.optimization = optimization;
+                    options_changed = true;
+                }
+                options_changed = ImGui::Checkbox("Column-major matrices", &compile_options.column_major) || options_changed;
+                options_changed = ImGui::Checkbox("Debug info", &compile_options.debug_info) || options_changed;
+                options_changed = ImGui::Checkbox("Warnings as errors", &compile_options.warnings_as_errors) || options_changed;
+                options_changed = ImGui::Checkbox("IEEE strict", &compile_options.ieee_strict) || options_changed;
+                ImGui::Separator();
+                options_changed = ImGui::Checkbox("Avoid flow control (SM1-3)", &compile_options.avoid_flow_control) || options_changed;
+                options_changed = ImGui::Checkbox("Prefer flow control (SM1-3)", &compile_options.prefer_flow_control) || options_changed;
+                options_changed = ImGui::Checkbox("Partial precision (SM1-3)", &compile_options.partial_precision) || options_changed;
+                ImGui::Separator();
+                bool dx9_compat = project.manifest().dx9_compatibility;
+                if (ImGui::Checkbox("DX9 compatibility (SM4+)", &dx9_compat))
+                {
+                    set_dx9_compatibility(dx9_compat);
+                }
+                if (options_changed)
+                {
+                    set_compile_options(compile_options);
+                }
+                ImGui::EndMenu();
+            }
             if (ImGui::BeginMenu("Graph"))
             {
                 if (ImGui::MenuItem("New Scene Graph..."))
@@ -254,6 +299,10 @@ namespace psl
                 if (ImGui::MenuItem("New Shader Graph..."))
                 {
                     open_graph_dialog(GraphDialogAction::NewShader);
+                }
+                if (ImGui::MenuItem("New Mesh Graph..."))
+                {
+                    open_graph_dialog(GraphDialogAction::NewMeshGraph);
                 }
                 ImGui::Separator();
                 GraphDocument* menu_document = workflow_kind == GraphKind::Scene ? (scene_graph.loaded ? &scene_graph : nullptr)
@@ -332,6 +381,31 @@ namespace psl
                     }
                     ImGui::EndMenu();
                 }
+                if (ImGui::BeginMenu("Resolution"))
+                {
+                    struct ResolutionOption
+                    {
+                        const char* label;
+                        int width;
+                        int height;
+                    };
+
+                    static const ResolutionOption resolution_options[] = {
+                        { "1280 x 720 (720p)", 1280, 720 },    { "1366 x 768", 1366, 768 },           { "1600 x 900", 1600, 900 },
+                        { "1920 x 1080 (1080p)", 1920, 1080 }, { "2560 x 1440 (1440p)", 2560, 1440 }, { "3840 x 2160 (4K)", 3840, 2160 },
+                    };
+                    for (const ResolutionOption& option : resolution_options)
+                    {
+                        const bool selected = pending_scene_width == option.width && pending_scene_height == option.height;
+                        if (ImGui::MenuItem(option.label, nullptr, selected))
+                        {
+                            pending_scene_width = option.width;
+                            pending_scene_height = option.height;
+                            mark_state_dirty();
+                        }
+                    }
+                    ImGui::EndMenu();
+                }
                 if (ImGui::MenuItem("Reset Layout"))
                 {
                     reset_layout();
@@ -364,17 +438,17 @@ namespace psl
         const float row_top = ImGui::GetCursorPosY();
         const float start_x = ImGui::GetCursorPosX();
         const float gap = 8.0f;
-        const float weights[] = { 1.4f, 0.8f, 1.1f };
-        const float total_weight = 3.3f;
-        const float usable_width = std::max(ImGui::GetContentRegionAvail().x - gap * 3.0f, 200.0f);
-        float widths[4]{};
+        const float weights[] = { 1.3f, 0.7f, 0.8f, 1.0f };
+        const float total_weight = 3.8f;
+        const float usable_width = std::max(ImGui::GetContentRegionAvail().x - gap * 4.0f, 200.0f);
+        float widths[5]{};
         const float action_width = std::max(156.0f, usable_width * 0.10f);
         const float field_width = std::max(usable_width - action_width - gap * 1.0f, 200.0f);
-        for (int index = 0; index < 3; ++index)
+        for (int index = 0; index < 4; ++index)
         {
             widths[index] = field_width * weights[index] / total_weight;
         }
-        widths[3] = action_width;
+        widths[4] = action_width;
         float column_x = start_x;
         auto begin_column = [&](const char* label) {
             ImGui::SetCursorPos(ImVec2(column_x, row_top));
@@ -430,8 +504,37 @@ namespace psl
         ImGui::EndGroup();
         column_x += widths[0] + gap;
 
-        begin_column("Time");
+        begin_column("DirectX");
         ImGui::SetNextItemWidth(widths[1]);
+        std::string api_label = graphics_api_label(graphics_api);
+        if (ImGui::BeginCombo("##graphics_api", api_label.c_str()))
+        {
+            const GraphicsApi api_options[] = { GraphicsApi::D3d9, GraphicsApi::D3d11, GraphicsApi::D3d12 };
+            for (GraphicsApi option : api_options)
+            {
+                std::string label = graphics_api_label(option);
+                const bool selected = option == graphics_api;
+                if (ImGui::Selectable(label.c_str(), selected))
+                {
+                    set_graphics_api(option);
+                }
+                if (selected)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
+        }
+        if (ImGui::IsItemHovered())
+        {
+            ImGui::SetTooltip(
+                "Renderer target stored in the project file.\nDirectX 9 previews live. DirectX 11 and DirectX 12 preview the material shader.");
+        }
+        ImGui::EndGroup();
+        column_x += widths[1] + gap;
+
+        begin_column("Time");
+        ImGui::SetNextItemWidth(widths[2]);
         if (ImGui::DragScalar("##time", ImGuiDataType_Double, &play_time, 0.05f, nullptr, nullptr, "%.2f"))
         {
             mark_state_dirty();
@@ -441,12 +544,12 @@ namespace psl
             ImGui::SetTooltip("Animation time in seconds");
         }
         ImGui::EndGroup();
-        column_x += widths[1] + gap;
+        column_x += widths[2] + gap;
 
         char time_scale_label[64]{};
         std::snprintf(time_scale_label, sizeof(time_scale_label), "Time scale %.2fx", time_scale);
         begin_column(time_scale_label);
-        ImGui::SetNextItemWidth(std::max(widths[2] - 100.0f, 80.0f));
+        ImGui::SetNextItemWidth(std::max(widths[3] - 100.0f, 80.0f));
         if (ImGui::SliderFloat("##time_scale", &time_scale, 0.0f, 4.0f, ""))
         {
             mark_state_dirty();
@@ -471,7 +574,7 @@ namespace psl
             mark_state_dirty();
         }
         ImGui::EndGroup();
-        column_x += widths[2] + gap;
+        column_x += widths[3] + gap;
 
         begin_column("Actions");
         if (ImGui::Button("Recompile"))
@@ -607,8 +710,8 @@ namespace psl
             ImGui::Spacing();
             int remove_index = -1;
             const char* stage_labels[] = { "Pixel", "Vertex" };
-            const char* pixel_profiles[] = { "ps_3_0", "ps_2_b", "ps_2_0" };
-            const char* vertex_profiles[] = { "vs_3_0", "vs_2_0", "vs_1_1" };
+            const std::vector<std::string>& pixel_profiles = graphics_api_pixel_profiles(graphics_api);
+            const std::vector<std::string>& vertex_profiles = graphics_api_vertex_profiles(graphics_api);
             if (ImGui::BeginTable(
                     "##shader_import_table", 6, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY,
                     ImVec2(0.0f, 300.0f)))
@@ -647,23 +750,35 @@ namespace psl
                     if (ImGui::Combo("##stage", &stage, stage_labels, static_cast<int>(std::size(stage_labels))))
                     {
                         item.stage = stage == 0 ? ShaderStage::Pixel : ShaderStage::Vertex;
-                        item.profile = item.stage == ShaderStage::Pixel ? "ps_3_0" : "vs_3_0";
+                        item.profile = item.stage == ShaderStage::Pixel ? graphics_api_default_pixel_profile(graphics_api)
+                                                                        : graphics_api_default_vertex_profile(graphics_api);
                     }
 
                     ImGui::TableSetColumnIndex(3);
-                    const char* const* profiles = item.stage == ShaderStage::Pixel ? pixel_profiles : vertex_profiles;
-                    int profile_count = item.stage == ShaderStage::Pixel ? static_cast<int>(std::size(pixel_profiles))
-                                                                         : static_cast<int>(std::size(vertex_profiles));
+                    const std::vector<std::string>& profiles = item.stage == ShaderStage::Pixel ? pixel_profiles : vertex_profiles;
                     int profile_index = 0;
-                    for (int profile = 0; profile < profile_count; ++profile)
+                    bool profile_found = false;
+                    for (int profile = 0; profile < static_cast<int>(profiles.size()); ++profile)
                     {
                         if (item.profile == profiles[profile])
                         {
                             profile_index = profile;
+                            profile_found = true;
                         }
                     }
+                    if (!profile_found && !profiles.empty())
+                    {
+                        item.profile = profiles.front();
+                    }
+                    std::vector<const char*> profile_items;
+                    profile_items.reserve(profiles.size());
+                    for (const std::string& profile_name : profiles)
+                    {
+                        profile_items.push_back(profile_name.c_str());
+                    }
                     ImGui::SetNextItemWidth(-FLT_MIN);
-                    if (ImGui::Combo("##profile", &profile_index, profiles, profile_count))
+                    if (!profile_items.empty()
+                        && ImGui::Combo("##profile", &profile_index, profile_items.data(), static_cast<int>(profile_items.size())))
                     {
                         item.profile = profiles[profile_index];
                     }
@@ -870,16 +985,16 @@ namespace psl
             ImGui::TextUnformatted("2. Right-click the Project tab to create folders and files, add shader sources, or open New Shader...");
             ImGui::TextUnformatted("3. New Shader sets the logical name, stage, profile, entry point, and optional NAME=VALUE macros.");
             ImGui::TextUnformatted("4. Create a scene or shader graph with Graph > New Scene Graph... or New Shader Graph...");
-            ImGui::TextUnformatted("5. The graph previews automatically. Use Assign to scene to assign it to the first Object.");
+            ImGui::TextUnformatted("5. The graph previews automatically. Scene Object nodes name the shader graph used by the scene.");
             ImGui::TextUnformatted("6. Add comments and groups from the graph canvas, and drag selected nodes into a group.");
             ImGui::TextUnformatted(
-                "7. The Compiler tab lists shader, Lua, graph, and project problems; click a problem to open its source at the reported line.");
+                "7. The Compiler tab lists shader, Lua, graph, and project problems. Click a problem to open its source at the reported line.");
             ImGui::TextUnformatted("8. The Code Editor is multi-tab and supports HLSL, HLSI, and Lua with save, save all, and close.");
             ImGui::TextUnformatted("9. Save writes the project state, graphs, manifest, and open editor tabs. Ctrl+S saves the whole project.");
             ImGui::TextUnformatted(
                 "10. In the viewport, WASD moves the camera, Q/E lowers or raises it, Shift boosts speed, and the left mouse button looks.");
-            ImGui::TextUnformatted("11. Sun Light and Ambient Light are scene nodes; connect them to Scene Output.");
-            ImGui::TextUnformatted("Scenarios are managed from the Project menu; shader errors stay in the compile log.");
+            ImGui::TextUnformatted("11. Sun Light and Ambient Light are scene nodes. Connect them to Scene Output.");
+            ImGui::TextUnformatted("Scenarios are managed from the Project menu. Shader errors stay in the compile log.");
             ImGui::Separator();
             ImGui::TextDisabled("Shortcuts: Ctrl+S saves the project including open editor tabs. Drag the panel dividers to resize.");
             ImGui::Spacing();
@@ -1104,6 +1219,9 @@ namespace psl
             case GraphDialogAction::NewShader:
                 title = "New Shader Graph###GraphDialog";
                 break;
+            case GraphDialogAction::NewMeshGraph:
+                title = "New Mesh Graph###GraphDialog";
+                break;
             case GraphDialogAction::Duplicate:
                 title = "Duplicate Graph###GraphDialog";
                 action = "Duplicate";
@@ -1175,6 +1293,9 @@ namespace psl
                         break;
                     case GraphDialogAction::NewShader:
                         ok = create_shader_graph(graph_name_buffer, error);
+                        break;
+                    case GraphDialogAction::NewMeshGraph:
+                        ok = create_shader_graph(graph_name_buffer, error, true);
                         break;
                     case GraphDialogAction::Duplicate:
                         ok = duplicate_current_graph(graph_name_buffer, error);

@@ -227,6 +227,30 @@ namespace psl
             return {};
         }
 
+        void draw_matrix_value(const Mat4& matrix)
+        {
+            if (ImGui::BeginTable(
+                    "##matrix", 4,
+                    ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings | ImGuiTableFlags_BordersInnerV
+                        | ImGuiTableFlags_BordersInnerH))
+            {
+                for (int column = 0; column < 4; ++column)
+                {
+                    ImGui::TableSetupColumn(nullptr, ImGuiTableColumnFlags_WidthStretch);
+                }
+                for (int row = 0; row < 4; ++row)
+                {
+                    ImGui::TableNextRow();
+                    for (int column = 0; column < 4; ++column)
+                    {
+                        ImGui::TableNextColumn();
+                        ImGui::Text("%.3g", matrix.m[row][column]);
+                    }
+                }
+                ImGui::EndTable();
+            }
+        }
+
         void draw_pin_values(const char* table_id, const std::vector<PortDef>& ports, const std::vector<Value>* values)
         {
             if (ports.empty())
@@ -253,7 +277,17 @@ namespace psl
                     ImGui::TableNextColumn();
                     if (index < static_cast<int>(values->size()))
                     {
-                        ImGui::TextColored(ImVec4(0.70f, 0.86f, 0.72f, 1.0f), "%s", value_preview((*values)[index]).c_str());
+                        const Value& value = (*values)[index];
+                        if (value.type == PortType::Matrix)
+                        {
+                            ImGui::PushID(index);
+                            draw_matrix_value(value.matrix);
+                            ImGui::PopID();
+                        }
+                        else
+                        {
+                            ImGui::TextColored(ImVec4(0.70f, 0.86f, 0.72f, 1.0f), "%s", value_preview(value).c_str());
+                        }
                     }
                     else
                     {
@@ -429,6 +463,44 @@ namespace psl
             }
         }
 
+        void draw_wrapped_text(const char* text, float wrap_width)
+        {
+            const char* cursor = text;
+            const char* end = text + std::strlen(text);
+            const float font_scale = ImGui::GetFontSize() / std::max(ImGui::GetFont()->FontSize, 1.0f);
+            while (cursor < end)
+            {
+                if (*cursor == '\n')
+                {
+                    ImGui::NewLine();
+                    ++cursor;
+                    continue;
+                }
+
+                const char* line_end = ImGui::GetFont()->CalcWordWrapPositionA(font_scale, cursor, end, wrap_width);
+                const char* newline = static_cast<const char*>(std::memchr(cursor, '\n', static_cast<std::size_t>(line_end - cursor)));
+                if (newline != nullptr)
+                {
+                    line_end = newline;
+                }
+                if (line_end == cursor)
+                {
+                    line_end = cursor + 1;
+                }
+                ImGui::TextUnformatted(cursor, line_end);
+                cursor = line_end;
+                if (newline != nullptr)
+                {
+                    ++cursor;
+                    continue;
+                }
+                while (cursor < end && (*cursor == ' ' || *cursor == '\t'))
+                {
+                    ++cursor;
+                }
+            }
+        }
+
         void draw_annotation(App& app, GraphDocument& document, Annotation& annotation)
         {
             ensure_annotation_positioned(document.graph, annotation);
@@ -505,10 +577,8 @@ namespace psl
                 ed::BeginNode(ed::NodeId(annotation.id));
                 ImGui::TextColored(ImVec4(annotation.color.x, annotation.color.y, annotation.color.z, 1.0f), "Comment");
                 ImGui::Spacing();
-                float wrap = annotation.size.x < 60.0f ? 60.0f : annotation.size.x;
-                ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + wrap);
-                ImGui::TextUnformatted(annotation.text.empty() ? "(empty comment)" : annotation.text.c_str());
-                ImGui::PopTextWrapPos();
+                const float wrap = annotation.size.x < 60.0f ? 60.0f : annotation.size.x;
+                draw_wrapped_text(annotation.text.empty() ? "(empty comment)" : annotation.text.c_str(), wrap);
                 if (ed::IsNodeSelected(ed::NodeId(annotation.id)))
                 {
                     app.selected_node = annotation.id;
@@ -1873,53 +1943,6 @@ namespace psl
             else
             {
                 workflow_preview_material = scene_material;
-            }
-        }
-
-        if (workflow_kind == GraphKind::Shader)
-        {
-            ImGui::SameLine();
-            GraphDocument* active = active_shader_document();
-            const bool can_assign = active && scene_graph.loaded;
-            ImGui::BeginDisabled(!can_assign);
-            if (ImGui::Button("Assign to scene"))
-            {
-                if (active && scene_graph.loaded)
-                {
-                    bool assigned = false;
-                    for (Node& node : scene_graph.graph.nodes)
-                    {
-                        if (node.type == "scene.object")
-                        {
-                            node.params.set("material", Json(active->graph.name));
-                            assigned = true;
-                            break;
-                        }
-                    }
-                    if (!assigned)
-                    {
-                        status = "the scene has no Object node to assign";
-                    }
-                    else
-                    {
-                        scene_graph.dirty = true;
-                        workflow_scene_dirty = true;
-                        std::string error;
-                        if (save_graph(scene_graph, &error))
-                        {
-                            status = "scene object material set to " + active->graph.name;
-                        }
-                        else
-                        {
-                            workflow_error = error;
-                        }
-                    }
-                }
-            }
-            ImGui::EndDisabled();
-            if (!can_assign && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            {
-                ImGui::SetTooltip("A shader graph and a scene graph are required.");
             }
         }
 
