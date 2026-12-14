@@ -1,8 +1,20 @@
 <div align="center">
   <picture>
-  <img width="669" height="131" src="./logos/full.png">
+  <img width="669" src="./logos/full.png">
   </picture>
 </div>
+
+<p align="center">
+  <img alt="C++20" src="https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&amp;logoColor=white">
+  <img alt="HLSL Shader Model 1.1 to 5.1" src="https://img.shields.io/badge/HLSL-SM%201.1%20--%205.1-5C2D91">
+  <img alt="Direct3D 9, 11, and 12" src="https://img.shields.io/badge/Direct3D-9%20%7C%2011%20%7C%2012-0078D4">
+  <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&amp;logoColor=white">
+  <img alt="CMake 3.25+" src="https://img.shields.io/badge/CMake-3.25%2B-064F8C?logo=cmake&amp;logoColor=white">
+  <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue">
+  <img alt="Latest release" src="https://img.shields.io/github/v/release/blueshank-gh/pixshade-labs">
+</p>
+
+---
 
 PixShade Labs (PSL) is a Windows Direct3Dx / Shader Model X shader preview, binding, and material tool.\
 It compiles hand-written HLSL, binds registers, textures, and render state, builds meshes, and renders a live preview.
